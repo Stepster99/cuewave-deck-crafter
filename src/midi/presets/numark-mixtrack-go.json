@@ -86,8 +86,8 @@
   {"id": "shift.B.toStart", "ctl": "B.toStart", "kind": "button", "text": "Halte SHIFT und drücke CUE an Deck B (rechts)", "element": "SHIFT + CUE", "fn": "Deck B: zum Trackanfang", "x": "right", "y": "bottom", "shift": true}
  ],
  "map": {
-  "cc:0:9": {"ctl": "A.pitch", "mode": "abs14"},
-  "cc:1:9": {"ctl": "B.pitch", "mode": "abs14"},
+  "cc:0:9": {"ctl": "A.pitch", "mode": "abs14", "invert": true},
+  "cc:1:9": {"ctl": "B.pitch", "mode": "abs14", "invert": true},
   "cc:0:6": {"ctl": "A.jog", "mode": "relative"},
   "note:0:80": {"ctl": "A.jogTouch", "mode": "button"},
   "note:0:0": {"ctl": "A.play", "mode": "button"},

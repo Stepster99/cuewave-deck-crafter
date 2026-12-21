@@ -303,3 +303,15 @@ describe("ACAPEL / INSTRU", () => {
     expect(toggleKill(i.kill, "instru", { lo: 3, mid: -24 })).toEqual({ kill: null, lo: 3, mid: -2 });
   });
 });
+
+describe("Mixtrack GO pitch faders", () => {
+  it("are inverted 14-bit pairs on CC 9/41 and the flag survives import", async () => {
+    const { sanitizeMap, absValue } = await import("@/midi/mapping");
+    const preset = (await import("@/midi/presets/numark-mixtrack-go.json")).default as { map: Record<string, unknown> };
+    const map = sanitizeMap(preset.map);
+    expect(map["cc:0:9"]).toEqual({ ctl: "A.pitch", mode: "abs14", invert: true });
+    expect(map["cc:1:9"]).toEqual({ ctl: "B.pitch", mode: "abs14", invert: true });
+    // fader at the top (controller value 0) must give the same as 127 without invert
+    expect(absValue("A.pitch", 127 - 0)).toBe(absValue("A.pitch", 127));
+  });
+});

@@ -123,7 +123,7 @@ function run(entry: MapEntry, val: number) {
   }
   // FILTER/LOW: the controller's filter knob drives EQ low instead of the filter.
   if (modes.filterLow && id.endsWith(".filter")) id = id.replace(".filter", ".lo");
-  const v = absValue(id, val);
+  const v = absValue(id, entry.invert ? 127 - val : val);
   if (v != null) setCtl(id, v);
 }
 

@@ -11,6 +11,8 @@ export type MidiKind = "note" | "cc" | "pb";
 export interface MapEntry {
   ctl: string;
   mode: MapMode;
+  /** Absolute controls only: reverse the direction (e.g. pitch faders built "upside down"). */
+  invert?: boolean;
 }
 /** Key = "note|cc|pb:channel:number"; with the prefix "shift+" it applies while SHIFT is held. */
 export type MidiMap = Record<string, MapEntry>;
@@ -119,12 +121,12 @@ export function sanitizeMap(raw: unknown): MidiMap {
   if (!raw || typeof raw !== "object") return out;
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (!/^(shift\+)?(note|cc|pb):\d+:\d+$/.test(k) || !v || typeof v !== "object") continue;
-    const { ctl, mode } = v as { ctl?: unknown; mode?: unknown };
+    const { ctl, mode, invert } = v as { ctl?: unknown; mode?: unknown; invert?: unknown };
     if (
       typeof ctl === "string" &&
       (mode === "button" || mode === "abs" || mode === "abs14" || mode === "relative" || mode === "relative64")
     )
-      out[k] = { ctl, mode };
+      out[k] = invert === true ? { ctl, mode, invert: true } : { ctl, mode };
   }
   return out;
 }
