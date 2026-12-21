@@ -28,3 +28,13 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## WebDJ Pro architecture
+
+- **Local only.** No backend, no sign-in: tracks live in IndexedDB (`src/library`), MIDI mappings in localStorage. Why: the app must run offline and as a desktop app.
+- **Audio engine outside React.** `src/audio`, `src/midi`, `src/controls` and `src/app` hold no React; the UI reads Zustand (`src/store.ts`) and per-frame values through `useFrame` (requestAnimationFrame), never through React state. Why: audio timing must not depend on renders.
+- **Browser-only modules.** Everything that touches Web Audio/MIDI/IndexedDB is reached only through the lazy `DjApp` behind `<ClientOnly>` in `src/routes/index.tsx`; never import `src/audio/engine.ts` (or anything importing it) from a route statically. Why: pages are server-rendered first.
+- **One action table.** Screen controls, MIDI and keyboard all go through `src/controls/actions.ts`; control ids and value curves are in `src/controls/defs.ts`. Pure math lives in `src/audio/math.ts` and `src/midi/mapping.ts` and is covered by `src/test/dj-rules.test.ts`.
+- **MIDI presets** are JSON files in `src/midi/presets/`, picked up automatically.
+- **Offline.** `vite-plugin-pwa` generates `/sw.js`; only `src/pwa/register.ts` registers it (never in dev or previews).
+- **Electron.** `electron/main.cjs` serves the build over `http://127.0.0.1`; do not use `loadFile` or `base: "./"`. Why: the build has no `dist/index.html`, and a relative base breaks asset loading.

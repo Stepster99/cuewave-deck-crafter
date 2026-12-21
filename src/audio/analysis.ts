@@ -1,0 +1,104 @@
+/**
+ * Track analysis: waveform peaks and BPM detection.
+ * The pure functions run inside a Web Worker (analysis.worker.ts); decoding happens on the
+ * main thread because decodeAudioData is not available in workers.
+ */
+export const PEAK_COUNT = 1200;
+
+export function computePeaks(d: Float32Array, n = PEAK_COUNT): Float32Array {
+  const step = Math.floor(d.length / n);
+  const p = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let m = 0;
+    for (let j = i * step, e = j + step; j < e; j += 8) {
+      const v = Math.abs(d[j] ?? 0);
+      if (v > m) m = v;
+    }
+    p[i] = m;
+  }
+  return p;
+}
+
+/** Energy onsets + autocorrelation (70–180 BPM) on a 60 s excerpt, folded into 85–175 BPM. */
+export function detectBPM(d: Float32Array, sampleRate: number, duration: number): number {
+  const hop = 512;
+  const start = Math.floor(Math.min(30, duration / 4) * sampleRate);
+  const end = Math.min(d.length, start + 60 * sampleRate);
+  const env: number[] = [];
+  let prev = 0;
+  for (let i = start; i + hop < end; i += hop) {
+    let e = 0;
+    for (let j = 0; j < hop; j++) {
+      const s = d[i + j] ?? 0;
+      e += s * s;
+    }
+    env.push(Math.max(0, e - prev));
+    prev = e;
+  }
+  const at = (i: number) => env[Math.round(i)] ?? 0;
+  const fps = sampleRate / hop;
+  let best = 0;
+  let bestBpm = 120;
+  for (let bpm = 70; bpm <= 180; bpm += 0.5) {
+    const lag = (fps * 60) / bpm;
+    let s = 0;
+    for (let i = 0; i + lag * 4 < env.length; i++)
+      s += at(i) * (at(i + lag) + 0.5 * at(i + lag * 2) + 0.25 * at(i + lag * 4));
+    if (s > best) {
+      best = s;
+      bestBpm = bpm;
+    }
+  }
+  while (bestBpm < 85) bestBpm *= 2;
+  while (bestBpm > 175) bestBpm /= 2;
+  return Math.round(bestBpm * 10) / 10;
+}
+
+export interface AnalysisRequest {
+  id: number;
+  data: Float32Array;
+  sampleRate: number;
+  duration: number;
+}
+export interface AnalysisResult {
+  id: number;
+  bpm: number;
+  peaks: Float32Array;
+}
+
+let worker: Worker | null = null;
+let seq = 0;
+const pending = new Map<number, (r: AnalysisResult) => void>();
+
+function getWorker() {
+  if (!worker) {
+    worker = new Worker(new URL("./analysis.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = (e: MessageEvent<AnalysisResult>) => {
+      pending.get(e.data.id)?.(e.data);
+      pending.delete(e.data.id);
+    };
+  }
+  return worker;
+}
+
+/** Analyse a decoded track off the main thread. */
+export async function analyzeBuffer(buf: AudioBuffer) {
+  const data = buf.getChannelData(0).slice();
+  const { sampleRate, duration } = buf;
+  try {
+    const w = getWorker();
+    const id = ++seq;
+    const res = await new Promise<AnalysisResult>((ok, err) => {
+      pending.set(id, ok);
+      w.onerror = (e) => err(new Error(e.message));
+      const req: AnalysisRequest = { id, data, sampleRate, duration };
+      w.postMessage(req, [data.buffer]);
+    });
+    return { bpm: res.bpm, peaks: res.peaks, duration };
+  } catch {
+    // Worker unavailable: analyse on the main thread instead.
+    worker = null;
+    const copy = buf.getChannelData(0);
+    return { bpm: detectBPM(copy, sampleRate, duration), peaks: computePeaks(copy), duration };
+  }
+}

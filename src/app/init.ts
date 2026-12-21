@@ -1,0 +1,37 @@
+/** One-time start-up of everything that lives outside React. */
+import { decks } from "@/audio/decks";
+import { resume } from "@/audio/engine";
+import { listOutputs } from "@/audio/outputs";
+import { DECK_IDS } from "@/controls/defs";
+import { refreshLibrary } from "@/library/library";
+import { handleMidi, initMidi } from "@/midi/midi";
+import { registerPwa } from "@/pwa/register";
+import { log, useStore } from "@/store";
+import { bindKeyboard } from "./keyboard";
+import { startLoop } from "./loop";
+
+let done = false;
+
+export function initApp() {
+  if (done) return;
+  done = true;
+
+  for (const dk of DECK_IDS) {
+    const d = decks[dk];
+    d.onChange = () =>
+      useStore.setState((s) => ({
+        deckMeta: { ...s.deckMeta, [dk]: { title: d.title, bpm: d.bpm, duration: d.duration } },
+      }));
+  }
+
+  startLoop();
+  bindKeyboard();
+  document.addEventListener("pointerdown", resume, { once: true });
+  navigator.mediaDevices?.addEventListener?.("devicechange", () => void listOutputs());
+  refreshLibrary().catch(() => log("Bibliothek nicht verfügbar (IndexedDB blockiert)"));
+  void initMidi();
+  void registerPwa();
+
+  // Lets you feed raw MIDI bytes from the dev console without a controller.
+  if (import.meta.env.DEV) (window as unknown as { webdjMidi: typeof handleMidi }).webdjMidi = handleMidi;
+}

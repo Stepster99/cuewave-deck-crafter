@@ -1,0 +1,264 @@
+/**
+ * One deck. Playback runs through an <audio> element: it gives key lock (preservesPitch)
+ * natively and streams large files.
+ *
+ * Source → Gain → Low-Shelf 250 Hz → Peaking 1 kHz → High-Shelf 4 kHz → Filter
+ *        → Channel fader → Crossfader gain → Master
+ * Echo (delay + feedback) runs in parallel after the filter; PFL taps before the channel fader.
+ */
+import { ctx, cueBus, master, resume } from "./engine";
+import { clamp, echoDelay, faderGain, filterSetting } from "./math";
+
+export interface DeckTrack {
+  name: string;
+  blob: Blob;
+  bpm: number;
+  peaks: Float32Array;
+  duration: number;
+}
+
+export interface DeckLoop {
+  s: number;
+  e: number;
+  beats: number;
+}
+
+type PitchAudio = HTMLAudioElement & {
+  mozPreservesPitch?: boolean;
+  webkitPreservesPitch?: boolean;
+};
+
+const levelBuf = new Float32Array(1024);
+
+export class Deck {
+  readonly audio: PitchAudio = new Audio();
+  rate = 1;
+  pitchPct = 0;
+  bpm = 0;
+  cuePt = 0;
+  hot: (number | null)[] = [null, null, null, null];
+  loop: DeckLoop | null = null;
+  hcDel = false;
+  keylock = false;
+  pfl = false;
+  duration = 0;
+  peaks: Float32Array | null = null;
+  title = "";
+  /** Relative jog ticks collected since the last frame (encoder / platter). */
+  jogDelta = 0;
+  /** Continuous jog value −1…1 (absolute controller axis). */
+  jogV = 0;
+  /** Called when track data (title, BPM, duration) changes. */
+  onChange: (() => void) | null = null;
+
+  private cueHeld = false;
+  private url: string | null = null;
+  private nudgeTimer: ReturnType<typeof setTimeout> | undefined;
+  private jogTimer: ReturnType<typeof setTimeout> | undefined;
+
+  private readonly trim = ctx.createGain();
+  private readonly lo = this.eq("lowshelf", 250);
+  private readonly mid = this.eq("peaking", 1000);
+  private readonly hi = this.eq("highshelf", 4000);
+  private readonly filt = ctx.createBiquadFilter();
+  private readonly delay = ctx.createDelay(2);
+  private readonly fb = ctx.createGain();
+  private readonly wet = ctx.createGain();
+  private readonly vol = ctx.createGain();
+  private readonly xf = ctx.createGain();
+  private readonly pflG = ctx.createGain();
+  private readonly an = ctx.createAnalyser();
+
+  constructor(readonly id: "A" | "B") {
+    this.audio.preservesPitch = false;
+    this.audio.crossOrigin = "anonymous";
+    const src = ctx.createMediaElementSource(this.audio);
+    this.filt.type = "allpass";
+    this.wet.gain.value = 0;
+    this.fb.gain.value = 0.45;
+    this.vol.gain.value = 0.81;
+    this.pflG.gain.value = 0;
+    this.an.fftSize = 1024;
+
+    src.connect(this.trim).connect(this.lo).connect(this.mid).connect(this.hi).connect(this.filt);
+    this.filt.connect(this.vol);
+    this.filt.connect(this.delay);
+    this.delay.connect(this.fb).connect(this.delay);
+    this.delay.connect(this.wet).connect(this.vol);
+    this.filt.connect(this.pflG).connect(cueBus); // pre-fader listen
+    this.vol.connect(this.an);
+    this.vol.connect(this.xf).connect(master);
+
+    this.audio.onended = () => {
+      this.audio.currentTime = 0;
+    };
+  }
+
+  private eq(type: BiquadFilterType, f: number) {
+    const b = ctx.createBiquadFilter();
+    b.type = type;
+    b.frequency.value = f;
+    if (type === "peaking") b.Q.value = 0.8;
+    return b;
+  }
+
+  loadTrack(t: DeckTrack) {
+    this.stop();
+    if (this.url) URL.revokeObjectURL(this.url);
+    this.url = URL.createObjectURL(t.blob);
+    this.audio.src = this.url;
+    this.cuePt = 0;
+    this.hot = [null, null, null, null];
+    this.loop = null;
+    this.bpm = t.bpm;
+    this.peaks = t.peaks;
+    this.duration = t.duration;
+    this.title = t.name;
+    this.applyRate();
+    this.onChange?.();
+  }
+
+  get playing() {
+    return !this.audio.paused;
+  }
+  pos() {
+    return this.audio.currentTime || 0;
+  }
+  start() {
+    if (!this.duration) return;
+    resume();
+    void this.audio.play().catch(() => {});
+  }
+  stop() {
+    this.audio.pause();
+  }
+  toggle() {
+    if (this.playing) this.stop();
+    else this.start();
+  }
+  seek(t: number) {
+    if (this.duration) this.audio.currentTime = clamp(t, 0, this.duration - 0.01);
+  }
+  setRate(r: number) {
+    this.audio.playbackRate = clamp(r, 0.25, 4);
+  }
+  applyRate() {
+    this.rate = 1 + this.pitchPct / 100;
+    this.setRate(this.rate);
+  }
+  setPitch(pct: number) {
+    this.pitchPct = pct;
+    this.applyRate();
+  }
+  setKeylock(on: boolean) {
+    this.keylock = on;
+    this.audio.preservesPitch = on;
+    this.audio.mozPreservesPitch = on;
+    this.audio.webkitPreservesPitch = on;
+  }
+  setPfl(on: boolean) {
+    this.pfl = on;
+    this.pflG.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.01);
+  }
+
+  /** CDJ cue: paused → set cue; hold at the cue point = preview; release → back to cue. */
+  cue(down: boolean) {
+    if (!down) {
+      if (this.cueHeld) {
+        this.stop();
+        this.seek(this.cuePt);
+        this.cueHeld = false;
+      }
+      return;
+    }
+    if (this.playing) {
+      this.stop();
+      this.seek(this.cuePt);
+    } else if (Math.abs(this.pos() - this.cuePt) < 0.03) {
+      this.cueHeld = true;
+      this.start();
+    } else this.cuePt = this.pos();
+  }
+
+  hotcue(i: number) {
+    if (this.hcDel) {
+      this.hot[i] = null;
+      this.hcDel = false;
+      return;
+    }
+    const h = this.hot[i];
+    if (h == null) this.hot[i] = this.pos();
+    else {
+      this.seek(h);
+      if (!this.playing) this.start();
+    }
+  }
+
+  beatLen() {
+    return this.bpm ? 60 / this.bpm : 0.5;
+  }
+  setLoop(beats: number) {
+    if (!this.bpm) return;
+    const s = this.pos();
+    this.loop = { s, e: s + beats * this.beatLen(), beats };
+  }
+
+  /** Temporary tempo push/pull of ±4 % for 250 ms. */
+  nudge(dir: 1 | -1) {
+    this.setRate(this.rate * (dir > 0 ? 1.04 : 0.96));
+    clearTimeout(this.nudgeTimer);
+    this.nudgeTimer = setTimeout(() => this.applyRate(), 250);
+  }
+
+  // ---- mixer controls -------------------------------------------------
+  setVolume(v: number) {
+    this.vol.gain.setTargetAtTime(faderGain(v), ctx.currentTime, 0.01);
+  }
+  setGain(v: number) {
+    this.trim.gain.value = v;
+  }
+  setEq(band: "hi" | "mid" | "lo", db: number) {
+    this[band].gain.value = db;
+  }
+  setEcho(v: number) {
+    this.wet.gain.value = v * 0.8;
+    this.delay.delayTime.value = echoDelay(this.beatLen(), this.rate);
+  }
+  setFilter(v: number) {
+    const f = filterSetting(v);
+    this.filt.type = f.type;
+    if (f.type !== "allpass") {
+      this.filt.frequency.value = f.frequency;
+      this.filt.Q.value = f.q;
+    }
+  }
+  setCrossfadeGain(g: number) {
+    this.xf.gain.value = g;
+  }
+
+  /** Post-fader peak level 0…1 for the VU meter. */
+  level() {
+    this.an.getFloatTimeDomainData(levelBuf);
+    let m = 0;
+    for (const s of levelBuf) m = Math.max(m, Math.abs(s));
+    return Math.min(1, m);
+  }
+
+  /** Called once per animation frame. */
+  frame() {
+    if (this.duration) {
+      // Jog: relative encoder / platter or absolute axis
+      const delta = this.jogDelta * 0.01 + this.jogV * 0.05;
+      this.jogDelta = 0;
+      if (delta) {
+        if (this.playing) {
+          this.setRate(Math.max(0.25, this.rate + delta * 2)); // tempo bend
+          clearTimeout(this.jogTimer);
+          this.jogTimer = setTimeout(() => this.applyRate(), 80);
+        } else this.seek(this.pos() + delta); // scrub
+      }
+    } else this.jogDelta = 0;
+    if (this.loop && this.playing && this.pos() >= this.loop.e)
+      this.seek(this.loop.s + (this.pos() - this.loop.e));
+  }
+}

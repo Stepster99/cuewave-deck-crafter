@@ -8,11 +8,43 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+  },
+  vite: {
+    // No `base: "./"` here: with a relative base the assets of this server-rendered build stop
+    // loading. The Electron shell serves the build over http://127.0.0.1 instead (electron/main.cjs).
+    plugins: [
+      // Offline support. The worker is registered only by src/pwa/register.ts.
+      VitePWA({
+        registerType: "autoUpdate",
+        injectRegister: null,
+        devOptions: { enabled: false },
+        filename: "sw.js",
+        outDir: "dist/client",
+        manifest: false, // public/manifest.webmanifest
+        workbox: {
+          navigateFallback: null,
+          globPatterns: ["**/*.{js,css,html,svg,png,woff2,webmanifest}"],
+          runtimeCaching: [
+            {
+              urlPattern: ({ request, url }) =>
+                request.mode === "navigate" && !url.pathname.startsWith("/~oauth"),
+              handler: "NetworkFirst",
+            },
+            {
+              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/assets/"),
+              handler: "CacheFirst",
+              options: { cacheName: "webdj-assets" },
+            },
+          ],
+        },
+      }),
+    ],
   },
 });
