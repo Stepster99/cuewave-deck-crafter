@@ -2,8 +2,11 @@
 import { clamp } from "@/audio/math";
 import { isBipolar, isBtnCtl, posToValue, RANGES } from "@/controls/defs";
 
-/** "relative" = two's complement ticks (1 / 127), "relative64" = ticks around 64 (65 / 63). */
-export type MapMode = "button" | "abs" | "relative" | "relative64";
+/**
+ * "relative" = two's complement ticks (1 / 127), "relative64" = ticks around 64 (65 / 63),
+ * "abs14" = 14-bit CC pair: the key is the MSB (CC 0…31), the LSB arrives on CC + 32.
+ */
+export type MapMode = "button" | "abs" | "abs14" | "relative" | "relative64";
 export type MidiKind = "note" | "cc" | "pb";
 export interface MapEntry {
   ctl: string;
@@ -83,6 +86,21 @@ export function absValue(id: string, val: number): number | null {
   return clamp(posToValue(id, val / 127), r.min, r.max);
 }
 
+/** For the LSB half of a 14-bit CC pair (CC 32…63): the key of its MSB. */
+export const msbKeyOf = (m: Pick<MidiMsg, "kind" | "ch" | "num">): string | undefined =>
+  m.kind === "cc" && m.num >= 32 && m.num < 64 ? `cc:${m.ch}:${m.num - 32}` : undefined;
+
+/**
+ * Joins the two halves of a 14-bit CC pair. `parts` keeps [MSB, LSB] per MSB key;
+ * returns 0…127.99 like pitch bend, or null while no MSB has arrived yet.
+ */
+export function value14(parts: Record<string, [number, number]>, key: string, half: "msb" | "lsb", val: number): number | null {
+  const p = parts[key] ?? [-1, 0];
+  const next: [number, number] = half === "msb" ? [val, p[1]] : [p[0], val];
+  parts[key] = next;
+  return next[0] < 0 ? null : ((next[0] << 7) | next[1]) / 128;
+}
+
 /** Two's-complement style relative encoder value → signed ticks. */
 export const relDelta = (val: number) => (val >= 64 ? val - 128 : val);
 
@@ -104,7 +122,7 @@ export function sanitizeMap(raw: unknown): MidiMap {
     const { ctl, mode } = v as { ctl?: unknown; mode?: unknown };
     if (
       typeof ctl === "string" &&
-      (mode === "button" || mode === "abs" || mode === "relative" || mode === "relative64")
+      (mode === "button" || mode === "abs" || mode === "abs14" || mode === "relative" || mode === "relative64")
     )
       out[k] = { ctl, mode };
   }

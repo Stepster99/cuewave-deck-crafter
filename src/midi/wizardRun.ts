@@ -1,13 +1,14 @@
 /** Setup assistant at runtime: receives MIDI, runs the timers and keeps the progress in localStorage. */
 import { create } from "zustand";
 import { useStore } from "@/store";
-import type { MidiMsg } from "./mapping";
-import { ledTest, midiHooks, setTestProfile, storeProfile } from "./midi";
+import type { MidiMsg, Profile } from "./mapping";
+import { exitDemo, ledTest, midiHooks, setTestProfile, storeProfile } from "./midi";
 import { PRESETS } from "./presets";
 import { downloadJson } from "./storage";
 import {
-  applyHit, clearStep, detect, genericSteps, keyText, ledKeys, newState, profileOf, seek, skipStep,
-  toPreset, type Buf, type Conflict, type Hit, type Step, type WizardState,
+  applyHit, clearStep, detect, fallbackHit, genericSteps, isShiftMsg, keyText, ledKeys, newState, profileOf,
+  progress, sameAsUnshifted, seek, skipStep, stateFromProfile, toPreset,
+  type Buf, type Conflict, type Hit, type Step, type WizardState,
 } from "./wizard";
 
 export interface Template {
@@ -15,6 +16,8 @@ export interface Template {
   name: string;
   controller: string;
   steps: Step[];
+  /** The preset's finished setup, if it has one: basis for "only missing elements". */
+  profile?: Profile;
 }
 
 const GENERIC: Template = {
@@ -25,10 +28,18 @@ const GENERIC: Template = {
 };
 /** Presets that bring a step list, plus the generic one. */
 export const TEMPLATES: Template[] = [
-  ...PRESETS.filter((p) => p.steps.length).map(({ id, name, controller, steps }) => ({ id, name, controller, steps })),
+  ...PRESETS.filter((p) => p.steps.length).map(({ id, name, controller, steps, map, shift, ledFeedback }): Template =>
+    Object.keys(map).length
+      ? { id, name, controller, steps, profile: { map, shift, ledFeedback } }
+      : { id, name, controller, steps },
+  ),
   GENERIC,
 ];
 const template = (id: string) => TEMPLATES.find((t) => t.id === id) ?? GENERIC;
+
+/** Start state for "only missing elements"; null when the template has no finished setup. */
+export const missingState = (tpl: Template) =>
+  tpl.profile ? stateFromProfile(tpl.id, tpl.steps, tpl.profile) : null;
 
 export type Stage = "setup" | "steps" | "led" | "summary" | "test";
 
@@ -36,6 +47,12 @@ export type Stage = "setup" | "steps" | "led" | "summary" | "test";
 export const ADVANCE_MS = 600;
 /** Without any signal for this long the step offers to skip. */
 export const QUIET_MS = 8000;
+/** A fader that never delivers a clear winner: after this long the most frequent CC / pitch bend is taken. */
+export const FALLBACK_MS = 2000;
+/** SHIFT step, key already assigned without SHIFT: wait this long for a message of its own. */
+export const SAME_MS = 3000;
+/** Pause after an assignment that comes with an explanation to read. */
+export const ADVANCE_HINT_MS = 2500;
 
 interface WizUi {
   open: boolean;
@@ -50,7 +67,11 @@ interface WizUi {
   got: number;
   /** Just assigned: short pause, then on to the next step. */
   flash: boolean;
-  conflict: (Conflict & { hit: Hit }) | null;
+  conflict: (Conflict & { hit: Hit; layer: boolean }) | null;
+  /** SHIFT step: "wait" = an already assigned key arrived, "used" = stored on the app's SHIFT layer. */
+  same: "wait" | "used" | null;
+  /** Result of "Demo-Modus beenden"; null = not pressed yet. */
+  demo: { outs: number; sysex: boolean } | null;
   quiet: boolean;
   ledRunning: boolean;
   ledDone: number;
@@ -64,7 +85,7 @@ interface WizUi {
 const first = TEMPLATES[0] ?? GENERIC;
 export const useWizard = create<WizUi>(() => ({
   open: false, stage: "setup", tpl: first, st: newState(first.id), resume: null, live: "", got: 0,
-  flash: false, conflict: null, quiet: false, ledRunning: false, ledDone: 0, ledOuts: null,
+  flash: false, conflict: null, same: null, demo: null, quiet: false, ledRunning: false, ledDone: 0, ledOuts: null,
   saved: false, hit: null,
 }));
 const set = useWizard.setState;
@@ -100,9 +121,11 @@ function savedFor(id: string) {
 
 // ---- timers and per-step state -----------------------------------------------
 let buf: Buf | null = null;
-const held = new Set<string>();
 let advanceT: ReturnType<typeof setTimeout> | undefined;
 let quietT: ReturnType<typeof setTimeout> | undefined;
+let fallbackT: ReturnType<typeof setTimeout> | undefined;
+let sameT: ReturnType<typeof setTimeout> | undefined;
+let sameKey = "";
 
 function armQuiet() {
   clearTimeout(quietT);
@@ -111,13 +134,15 @@ function armQuiet() {
 function stopTimers() {
   clearTimeout(advanceT);
   clearTimeout(quietT);
+  clearTimeout(fallbackT);
+  clearTimeout(sameT);
+  fallbackT = sameT = undefined;
 }
 /** Arriving at a step. */
 function enter() {
   buf = null;
-  held.clear();
   stopTimers();
-  set({ conflict: null, quiet: false, flash: false, live: "", got: 0 });
+  set({ conflict: null, same: null, quiet: false, flash: false, live: "", got: 0 });
   if (get().stage === "steps") armQuiet();
 }
 
@@ -132,17 +157,39 @@ function goto(index: number) {
   enter();
 }
 
-function commit(step: Step, hit: Hit, force: boolean) {
+/** `layer` = store on the app's SHIFT layer ("shift+"); a key the controller sends only with SHIFT is stored as it is. */
+function commit(step: Step, hit: Hit, force: boolean, layer: boolean) {
   const { st, tpl } = get();
-  const r = applyHit(st, tpl.steps, step, hit, held.size > 0, force);
+  const r = applyHit(st, tpl.steps, step, hit, layer, force);
   if ("conflict" in r) {
-    set({ conflict: { ...r.conflict, hit } });
+    set({ conflict: { ...r.conflict, hit, layer }, same: null });
     return;
   }
-  clearTimeout(quietT);
-  set({ st: r.state, flash: true, conflict: null, quiet: false });
+  stopTimers();
+  set({ st: r.state, flash: true, conflict: null, quiet: false, same: layer ? "used" : null });
   persist();
-  advanceT = setTimeout(() => goto(seek(get().st, get().tpl.steps, get().st.index, 1)), ADVANCE_MS);
+  advanceT = setTimeout(
+    () => goto(seek(get().st, get().tpl.steps, get().st.index, 1)),
+    layer ? ADVANCE_HINT_MS : ADVANCE_MS,
+  );
+}
+
+/** A recognised element: assign it — or, in a SHIFT step, first wait for a message the controller sends only with SHIFT. */
+function offer(step: Step, hit: Hit) {
+  clearTimeout(fallbackT);
+  fallbackT = undefined;
+  if (sameAsUnshifted(get().st, step, hit.key)) {
+    if (sameT && sameKey === hit.key) return;
+    clearTimeout(sameT);
+    sameKey = hit.key;
+    set({ same: "wait" });
+    sameT = setTimeout(() => {
+      sameT = undefined;
+      commit(step, hit, false, true);
+    }, SAME_MS);
+    return;
+  }
+  commit(step, hit, false, false);
 }
 
 const liveText = (m: MidiMsg) => `${keyText(m.key)} · Wert ${Math.round(m.val)}`;
@@ -150,24 +197,26 @@ const liveText = (m: MidiMsg) => `${keyText(m.key)} · Wert ${Math.round(m.val)}
 midiHooks.tap = (msg) => {
   const s = get();
   if (!s.open || s.stage === "test") return false;
-  if (s.stage !== "steps") return true; // dialog open: keep the decks quiet
+  // Dialog open: buttons stay away from the decks; faders pass (e.g. the positions a controller reports).
+  if (s.stage !== "steps") return msg.kind === "note";
   set({ live: liveText(msg) });
-  if (s.flash || s.conflict) return true;
   const step = current();
   if (!step) return true;
+  // A SHIFT button (press and release) is never a candidate for another element.
+  if (isShiftMsg(s.st, step, msg)) return true;
+  if (s.flash || s.conflict) return true;
   set({ quiet: false });
   armQuiet();
-  // A SHIFT button is only "held" here, unless the step is about that very button.
-  const own = step.kind === "shiftkey" || !!step.ctl?.endsWith(".padMode");
-  if (!own && msg.kind !== "pb" && s.st.shift.includes(msg.key)) {
-    if (msg.val > 0) held.add(msg.key);
-    else held.delete(msg.key);
-    return true;
-  }
   const d = detect(step, buf, msg);
   buf = d.buf;
-  set({ got: buf?.vals.length ?? 0 });
-  if (d.hit) commit(step, d.hit, false);
+  set({ got: progress(buf) });
+  if (d.hit) offer(step, d.hit);
+  else if (buf && !fallbackT)
+    fallbackT = setTimeout(() => {
+      fallbackT = undefined;
+      const hit = get().flash || get().conflict ? undefined : fallbackHit(step, buf);
+      if (hit && current() === step) offer(step, hit);
+    }, FALLBACK_MS);
   return true;
 };
 
@@ -180,7 +229,7 @@ midiHooks.hit = (msg, ctl) => {
 export function openWizard() {
   if (useStore.getState().learn) useStore.setState({ learn: false, learnTarget: null });
   const { tpl } = get();
-  set({ open: true, stage: "setup", resume: savedFor(tpl.id), saved: false, ledOuts: null });
+  set({ open: true, stage: "setup", resume: savedFor(tpl.id), saved: false, ledOuts: null, demo: null });
 }
 
 export function closeWizard() {
@@ -195,10 +244,16 @@ export function chooseTemplate(id: string) {
   set({ tpl, resume: savedFor(tpl.id) });
 }
 
-/** Starts from step 1, or continues where the last session stopped. */
-export function startWizard(resume: boolean) {
+/** Starts from step 1, continues where the last session stopped, or visits only what the preset leaves open. */
+export function startWizard(how: "new" | "resume" | "missing") {
   const { tpl, resume: saved } = get();
-  if (resume && saved) {
+  const missing = how === "missing" ? missingState(tpl) : null;
+  if (missing) {
+    set({ st: missing, saved: false, ledOuts: null });
+    goto(seek(missing, tpl.steps, -1, 1));
+    return;
+  }
+  if (how === "resume" && saved) {
     const stage: Stage = saved.stage === "led" || saved.stage === "summary" ? saved.stage : "steps";
     set({ st: saved.st, stage, saved: false, ledOuts: null });
     if (stage === "steps") goto(Math.min(saved.st.index, tpl.steps.length - 1));
@@ -236,7 +291,7 @@ export function resolveConflict(overwrite: boolean) {
   if (!c || !step) return;
   set({ conflict: null });
   buf = null;
-  if (overwrite) commit(step, c.hit, true);
+  if (overwrite) commit(step, c.hit, true, c.layer);
   else armQuiet();
 }
 
@@ -255,6 +310,11 @@ export async function runLedTest() {
 export function answerLed(lit: boolean) {
   set({ st: { ...get().st, ledFeedback: lit }, stage: "summary" });
   persist();
+}
+
+/** "Demo-Modus beenden": afterwards the LED test can be run and answered again. */
+export function endDemo() {
+  set({ demo: exitDemo(), ledOuts: null });
 }
 
 /** Run the LED test again from the summary. */

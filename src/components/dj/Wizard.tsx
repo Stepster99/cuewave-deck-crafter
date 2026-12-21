@@ -1,15 +1,15 @@
 import * as D from "@radix-ui/react-dialog";
-import { Check, ChevronLeft, CircleAlert, Download, FlaskConical, Lightbulb, RotateCcw, Save, SkipForward, Usb, X } from "lucide-react";
+import { Check, ChevronLeft, CircleAlert, Download, FlaskConical, Lightbulb, RotateCcw, Save, SkipForward, Sparkles, Usb, X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { hasMidi } from "@/audio/engine";
 import { ctlLabel } from "@/controls/defs";
 import { modes, PAD_LOOPS } from "@/controls/modes";
 import { cn } from "@/lib/utils";
 import { setMidiInput } from "@/midi/midi";
-import { keyText, ledKeys, NEEDED, summary, type Step } from "@/midi/wizard";
+import { keyText, ledKeys, NEEDED, seek, summary, type Step } from "@/midi/wizard";
 import {
-  answerLed, back, chooseTemplate, closeWizard, exportWizard, redo, resolveConflict, retry, runLedTest,
-  saveWizard, skip, startTest, startWizard, stopTest, TEMPLATES, toLed, toSummary, useWizard,
+  answerLed, back, chooseTemplate, closeWizard, endDemo, exportWizard, missingState, redo, resolveConflict, retry,
+  runLedTest, saveWizard, skip, startTest, startWizard, stopTest, TEMPLATES, toLed, toSummary, useWizard,
 } from "@/midi/wizardRun";
 import { useStore } from "@/store";
 import { Pick } from "./Pick";
@@ -68,6 +68,38 @@ function Notice({ tone, children }: { tone: "info" | "warn" | "ok"; children: Re
   );
 }
 
+/** "Demo-Modus beenden" with what happened; shown before the steps and in the LED test. */
+function DemoExit() {
+  const demo = useWizard((s) => s.demo);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className={btn} onClick={endDemo}>
+          <Sparkles className="size-4" /> Demo-Modus beenden
+        </button>
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+          Laufen die Lichter am Controller von selbst? Dann ist er im Demo-Modus. Numark-Controller beenden ihn
+          beim Anstecken automatisch – hier kannst du es von Hand auslösen.
+        </p>
+      </div>
+      {demo &&
+        (!demo.sysex ? (
+          <Notice tone="warn">
+            Der dafür nötige MIDI-Befehl (SysEx) ist nicht erlaubt. In der Desktop-App ist er freigegeben; im
+            Browser die MIDI-Berechtigung der Seite auf „Zulassen“ stellen und neu laden.
+          </Notice>
+        ) : demo.outs === 0 ? (
+          <Notice tone="warn">Es wurde kein MIDI-Ausgang zum Controller gefunden.</Notice>
+        ) : (
+          <Notice tone="ok">
+            Befehl gesendet. Hören die Lichter auf zu laufen, hat es geklappt – sonst unterstützt dieser Controller
+            den Befehl nicht.
+          </Notice>
+        ))}
+    </div>
+  );
+}
+
 function Setup() {
   const tpl = useWizard((s) => s.tpl);
   const resume = useWizard((s) => s.resume);
@@ -75,6 +107,7 @@ function Setup() {
   const inputs = useStore((s) => s.midiInputs);
   const doneCount = resume ? Object.keys(resume.st.results).length : 0;
   const at = resume ? Math.min(resume.st.index + 1, tpl.steps.length) : 0;
+  const missing = missingState(tpl)?.todo?.length ?? null;
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 py-10">
@@ -116,22 +149,40 @@ function Setup() {
           </Notice>
         )
       )}
+      <DemoExit />
       <p className="text-base text-muted-foreground">{tpl.steps.length} Schritte. Du kannst jederzeit abbrechen und später fortsetzen.</p>
+      {missing !== null && (
+        <Notice tone="info">
+          Diese Vorlage ist schon größtenteils belegt.{" "}
+          {missing > 0
+            ? `Es fehlen noch ${missing} Elemente – du kannst nur diese einrichten.`
+            : "Es fehlt nichts mehr."}
+        </Notice>
+      )}
       <div className="flex flex-wrap gap-3">
-        {resume ? (
-          <>
-            <button type="button" className={cn(btn, primary, "h-14 px-6 text-base")} onClick={() => startWizard(true)}>
-              {resume.stage === "steps" ? `Fortsetzen bei Schritt ${at} von ${tpl.steps.length}` : "Fortsetzen (Zusammenfassung)"}
-            </button>
-            <button type="button" className={cn(btn, "h-14 px-6 text-base")} onClick={() => startWizard(false)}>
-              Neu beginnen
-            </button>
-            <p className="w-full text-sm text-muted-foreground">Gespeicherter Zwischenstand: {doneCount} Schritte erledigt.</p>
-          </>
-        ) : (
-          <button type="button" className={cn(btn, primary, "h-14 px-6 text-base")} onClick={() => startWizard(false)}>
-            Los geht’s
+        {resume && (
+          <button type="button" className={cn(btn, primary, "h-14 px-6 text-base")} onClick={() => startWizard("resume")}>
+            {resume.stage === "steps" ? `Fortsetzen bei Schritt ${at} von ${tpl.steps.length}` : "Fortsetzen (Zusammenfassung)"}
           </button>
+        )}
+        {!!missing && (
+          <button
+            type="button"
+            className={cn(btn, !resume && primary, "h-14 px-6 text-base")}
+            onClick={() => startWizard("missing")}
+          >
+            Nur fehlende Elemente einrichten ({missing})
+          </button>
+        )}
+        <button
+          type="button"
+          className={cn(btn, !resume && !missing && primary, "h-14 px-6 text-base")}
+          onClick={() => startWizard("new")}
+        >
+          {resume ? "Neu beginnen" : missing !== null ? "Alles neu einrichten" : "Los geht’s"}
+        </button>
+        {resume && (
+          <p className="w-full text-sm text-muted-foreground">Gespeicherter Zwischenstand: {doneCount} Schritte erledigt.</p>
         )}
       </div>
     </div>
@@ -145,10 +196,15 @@ function Steps() {
   const got = useWizard((s) => s.got);
   const flash = useWizard((s) => s.flash);
   const conflict = useWizard((s) => s.conflict);
+  const same = useWizard((s) => s.same);
   const quiet = useWizard((s) => s.quiet);
   const step = tpl.steps[st.index];
   if (!step) return null;
-  const total = tpl.steps.length;
+  // "Only missing elements" counts within the open steps.
+  const inTodo = st.todo?.indexOf(step.id) ?? -1;
+  const total = inTodo >= 0 ? (st.todo?.length ?? 0) : tpl.steps.length;
+  const pos = inTodo >= 0 ? inTodo + 1 : st.index + 1;
+  const isFirst = seek(st, tpl.steps, st.index, -1) === st.index;
   const res = st.results[step.id];
   const allSeen = tpl.steps.every((s) => st.results[s.id]);
   const moving = step.kind === "axis" || step.kind === "encoder";
@@ -157,7 +213,10 @@ function Steps() {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 py-6">
       <div>
         <div className="flex items-baseline justify-between text-base">
-          <span className="font-semibold">Schritt {st.index + 1} von {total}</span>
+          <span className="font-semibold">
+            Schritt {pos} von {total}
+            {inTodo >= 0 && <span className="ml-2 font-normal text-muted-foreground">(nur fehlende Elemente)</span>}
+          </span>
           <span className="text-muted-foreground">{step.element}</span>
         </div>
         <div
@@ -165,10 +224,10 @@ function Steps() {
           aria-label="Fortschritt"
           aria-valuemin={0}
           aria-valuemax={total}
-          aria-valuenow={st.index + 1}
+          aria-valuenow={pos}
           className="mt-2 h-2 overflow-hidden rounded-full bg-well"
         >
-          <div className="h-full bg-primary transition-[width]" style={{ width: `${((st.index + 1) / total) * 100}%` }} />
+          <div className="h-full bg-primary transition-[width]" style={{ width: `${(pos / total) * 100}%` }} />
         </div>
       </div>
 
@@ -204,6 +263,9 @@ function Steps() {
               : res?.key
                 ? keyText(res.key)
                 : ""}
+            {same === "used" && (
+              <p className="mt-1">Diese Taste sendet mit SHIFT dasselbe wie ohne – App-SHIFT-Ebene wird verwendet.</p>
+            )}
           </Notice>
         ) : conflict ? (
           <Notice tone="warn">
@@ -214,6 +276,20 @@ function Steps() {
               <button type="button" className={cn(btn, primary)} onClick={() => resolveConflict(true)}>Ja, überschreiben</button>
               <button type="button" className={btn} onClick={() => resolveConflict(false)}>Nein, anderes Element</button>
             </div>
+          </Notice>
+        ) : same === "wait" ? (
+          <Notice tone="info">
+            Diese Taste ist ohne SHIFT schon belegt. Ich warte noch kurz, ob der Controller mit SHIFT etwas Eigenes
+            sendet – SHIFT einfach weiter halten.
+          </Notice>
+        ) : step.skipHint && !res ? (
+          <Notice tone="warn">
+            <p>
+              <strong>Überspringen empfohlen.</strong> {step.skipHint}
+            </p>
+            <button type="button" className={cn(btn, primary, "mt-3")} onClick={skip}>
+              <SkipForward className="size-4" /> Überspringen (empfohlen)
+            </button>
           </Notice>
         ) : quiet ? (
           <Notice tone="warn">
@@ -233,7 +309,7 @@ function Steps() {
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <button type="button" className={btn} onClick={back} disabled={st.index === 0}>
+        <button type="button" className={btn} onClick={back} disabled={isFirst}>
           <ChevronLeft className="size-4" /> Zurück
         </button>
         <button type="button" className={btn} onClick={retry}>
@@ -242,7 +318,7 @@ function Steps() {
         <button type="button" className={btn} onClick={skip}>
           <SkipForward className="size-4" /> Überspringen
         </button>
-        {allSeen && (
+        {(allSeen || !!st.todo) && (
           <button type="button" className={cn(btn, "ml-auto")} onClick={toSummary}>Zur Zusammenfassung</button>
         )}
       </div>
@@ -287,6 +363,7 @@ function LedTest() {
           <p className="text-sm text-muted-foreground">Bei „Nein“ schaltet die App die LED-Rückmeldung für diesen Controller aus.</p>
         </>
       )}
+      {!running && <DemoExit />}
       <button type="button" className={cn(btn, "w-fit")} onClick={back} disabled={running}>
         <ChevronLeft className="size-4" /> Zurück zu den Schritten
       </button>

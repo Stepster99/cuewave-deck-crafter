@@ -73,7 +73,7 @@ Die Versionsnummer steht in `package.json` (`"version"`). Den Rest erledigt GitH
 
 1. In `package.json` die Version erhöhen, z. B. von `1.0.0` auf `1.0.1` (direkt auf GitHub: Datei öffnen → Stift-Symbol → ändern → **Commit changes**).
 2. Den Build starten – eine der beiden Möglichkeiten:
-   - **Actions** → links **Release** → **Run workflow** → **Run workflow**. Das Release `v1.0.1` wird automatisch angelegt.
+   - **Actions** → links **Release** → **Run workflow** → **Run workflow**. Tag und Release `v1.0.1` werden automatisch angelegt (der Tag muss vorher nicht existieren).
    - oder **Releases** → **Draft a new release** → **Choose a tag** → `v1.0.1` eintippen → **Create new tag** → **Publish release**. Der Tag muss genau `v` + Version aus `package.json` sein, sonst bricht der Build mit einem Hinweis ab.
 3. Nach etwa 5–10 Minuten liegen im Release der Installer (`WebDJ-Pro-Setup-1.0.1.exe`), die `.blockmap` und `latest.yml`. Installierte Apps finden die Version von selbst.
 
@@ -100,5 +100,9 @@ Der Button „Controller einrichten“ führt Schritt für Schritt durch jedes B
 - „Als Datei exportieren“ schreibt `<vorlage>.json` mit den Feldern `name`, `controller`, `steps`, `map`, `shift`, `ledFeedback`. Diese Datei kann die Vorlage in `src/midi/presets/` 1:1 ersetzen; sie erscheint dann auch im Menü „Vorlage laden…“.
 - SHIFT-Ebene: Tasten in `shift` gelten als SHIFT, solange sie gehalten werden. Dann wird zuerst der Schlüssel `shift+note:…` gesucht, sonst gilt die normale Belegung. Kurzes Antippen einer SHIFT-Taste löst ihre eigene Belegung aus (z. B. Pad-Modus wechseln).
 - Encoder: `relative` (Werte um 1/127) und `relative64` (Werte um 63/65).
+- 14-Bit-Regler (z. B. Pitch-Fader): Sendet ein Regler ein CC-Paar (CC n = grob, CC n+32 = fein), wird er als ein Element mit dem Modus `abs14` unter CC n gespeichert. Pitchbend wird ebenfalls erkannt. Liefert ein Regler nach 2 s kein eindeutiges Ergebnis, nimmt der Assistent die am häufigsten gesendete CC bzw. den Pitchbend.
+- SHIFT-Schritte: Die SHIFT-Taste selbst wird nie als Element erfasst. Sendet der Controller mit SHIFT eine eigene Note, wird sie direkt gespeichert. Sendet er dasselbe wie ohne SHIFT, wartet der Assistent 3 s und speichert die Taste dann auf der SHIFT-Ebene der App (`shift+…`).
+- Vorlagen mit fertiger Belegung (wie der Numark Mixtrack GO) bieten „Nur fehlende Elemente einrichten“ an: Der Assistent besucht dann nur die Schritte, die in der Vorlage noch leer sind. Schritte mit `skipHint` (beim GO: MAIN LEVEL und CUE LEVEL, die schon im Gerät wirken) gelten dabei als übersprungen.
+- Demo-Modus (Numark): Beim Anstecken eines MIDI-Ausgangs, dessen Name „Mixtrack“ oder „Numark“ enthält, sendet die App `F0 7E 00 06 01 F7` (Demo beenden) und `F0 00 20 7F 03 01 F7` (Reglerstellungen abfragen). Dasselbe löst der Button „Demo-Modus beenden“ im Assistenten aus. Dafür fragt die App MIDI mit SysEx an; lehnt der Browser das ab, läuft alles andere ohne SysEx weiter. Für den Mixtrack GO ist der Befehl noch nicht bestätigt – Antworten des Controllers erscheinen in der Statuszeile („MIDI SysEx empfangen …“).
 - Ohne Controller testen (nur im Dev-Modus): in der Browser-Konsole `webdjMidi([0x90, 11, 127])`.
 

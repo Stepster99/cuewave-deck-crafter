@@ -9,8 +9,9 @@
  *     "ledFeedback": true
  *   }
  * Keys are "note|cc|pb:channel(0-15):number", with "shift+" in front for the SHIFT layer;
- * modes are "button", "abs", "relative" and "relative64". A file exported by the assistant
- * has exactly this shape. A preset with an empty map only offers its steps to the assistant.
+ * modes are "button", "abs", "abs14" (14-bit CC pair, key = MSB), "relative" and "relative64".
+ * A file exported by the assistant has exactly this shape. A preset with an empty map only
+ * offers its steps to the assistant; one with a map also offers "only missing elements".
  */
 import { sanitizeProfile, type Profile } from "../mapping";
 import { sanitizeSteps, type Step } from "../wizard";

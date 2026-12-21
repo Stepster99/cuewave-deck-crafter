@@ -6,7 +6,7 @@ import { modes } from "@/controls/modes";
 import { askConfirm, log, useStore } from "@/store";
 import { ledState } from "./leds";
 import {
-  absValue, assign, learnMode, ledMessage, lookup, parseMidi, relTicks, sanitizeProfile, SHIFT,
+  absValue, assign, learnMode, ledMessage, lookup, msbKeyOf, parseMidi, relTicks, sanitizeProfile, SHIFT, value14,
   type MapEntry, type MidiMsg, type Profile,
 } from "./mapping";
 import { PRESETS } from "./presets";
@@ -21,6 +21,8 @@ let ledCache: Record<string, boolean> = {};
 /** SHIFT buttons held right now, and whether something was pressed together with them. */
 const held = new Set<string>();
 let shiftUsed = false;
+/** Halves of 14-bit CC pairs received so far, per MSB key. */
+const parts14: Record<string, [number, number]> = {};
 
 /**
  * Hooks for the setup assistant: `tap` sees every message first and returns true to keep it
@@ -126,6 +128,12 @@ function run(entry: MapEntry, val: number) {
 }
 
 export function handleMidi(data: ArrayLike<number>) {
+  if (data[0] === 0xf0) {
+    // SysEx (e.g. the controller's answer to the identity request): shown only, never mapped.
+    const hex = Array.from({ length: Math.min(data.length, 16) }, (_, i) => (data[i] ?? 0).toString(16).padStart(2, "0"));
+    log(`MIDI SysEx empfangen (${data.length} Bytes): ${hex.join(" ")}${data.length > 16 ? " …" : ""}`);
+    return;
+  }
   const msg = parseMidi(data);
   if (!msg) return;
   if (midiHooks.tap?.(msg)) return;
@@ -154,7 +162,15 @@ export function handleMidi(data: ArrayLike<number>) {
   const shifted = held.size > 0;
   if (shifted) shiftUsed = true;
 
-  const mapped = lookup(p.map, key, shifted);
+  let mapped = lookup(p.map, key, shifted);
+  let value: number | null = val;
+  // 14-bit CC pair: both halves drive the element stored under the MSB key.
+  const msb = mapped ? undefined : msbKeyOf(msg);
+  const pair = msb ? lookup(p.map, msb, shifted) : mapped;
+  if (pair?.mode === "abs14") {
+    mapped = pair;
+    value = value14(parts14, msb ?? key, msb ? "lsb" : "msb", val);
+  }
   log(
     `MIDI ${shifted ? "SHIFT+" : ""}${kind.toUpperCase()} ch${ch + 1} #${num} = ${Math.round(val)}${mapped ? " → " + mapped.ctl : ""}`,
   );
@@ -175,8 +191,8 @@ export function handleMidi(data: ArrayLike<number>) {
     return;
   }
 
-  if (!mapped) return;
-  run(mapped, val);
+  if (!mapped || value == null) return;
+  run(mapped, value);
   midiHooks.hit?.(msg, mapped.ctl);
 }
 
@@ -197,6 +213,7 @@ function refreshPorts() {
   bind();
   ledCache = {};
   log(`MIDI: ${access.inputs.size} Eingang/Eingänge, ${access.outputs.size} Ausgang/Ausgänge`);
+  greetNumark();
 }
 
 export function setMidiInput(id: string) {
@@ -211,7 +228,8 @@ export async function initMidi() {
     return;
   }
   try {
-    access = await navigator.requestMIDIAccess({ sysex: false });
+    // SysEx is needed to end the demo mode of Numark controllers; without it everything else still works.
+    access = await navigator.requestMIDIAccess({ sysex: true }).catch(() => navigator.requestMIDIAccess({ sysex: false }));
   } catch {
     log("MIDI-Zugriff verweigert");
     return;
@@ -245,6 +263,43 @@ function send(outs: MIDIOutput[], msg: number[]) {
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// ---- demo mode (Numark) --------------------------------------------------------
+/** Identity request: Numark controllers leave their demo light show when they get it. */
+const EXIT_DEMO = [0xf0, 0x7e, 0x00, 0x06, 0x01, 0xf7];
+/** Status request: the controller answers with the current fader and knob positions. */
+const STATUS_REQUEST = [0xf0, 0x00, 0x20, 0x7f, 0x03, 0x01, 0xf7];
+/** Outputs that already got the two requests since they were plugged in. */
+const greeted = new Set<string>();
+
+function wake(outs: MIDIOutput[]) {
+  send(outs, EXIT_DEMO);
+  setTimeout(() => {
+    send(outs, STATUS_REQUEST);
+    ledCache = {}; // light the LEDs again once the demo is over
+  }, 100);
+}
+
+/** On plugging in: outputs named "Mixtrack" or "Numark" get the requests once. */
+function greetNumark() {
+  if (!access?.sysexEnabled) return;
+  const outs = [...access.outputs.values()].filter((o) => o.state !== "disconnected");
+  for (const id of greeted) if (!outs.some((o) => o.id === id)) greeted.delete(id);
+  const fresh = outs.filter((o) => /mixtrack|numark/i.test(o.name ?? "") && !greeted.has(o.id));
+  if (!fresh.length) return;
+  for (const o of fresh) greeted.add(o.id);
+  wake(fresh);
+  log("Numark-Controller erkannt: Demo-Modus beenden, Reglerstellungen abfragen");
+}
+
+/** Button "Demo-Modus beenden": sends the requests to the controller's outputs, whatever their name. */
+export function exitDemo(): { outs: number; sysex: boolean } {
+  const outs = midiOuts();
+  const sysex = !!access?.sysexEnabled;
+  if (sysex && outs.length) wake(outs);
+  log(sysex ? `Demo-Modus beenden: an ${outs.length} MIDI-Ausgang/Ausgänge gesendet` : "Demo-Modus beenden: SysEx ist nicht erlaubt");
+  return { outs: outs.length, sysex };
+}
 
 /** Lights the LED of each given button one after the other; `onStep` reports progress. */
 export async function ledTest(keys: string[], onStep?: (done: number) => void, ms = 220) {

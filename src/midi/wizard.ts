@@ -26,6 +26,8 @@ export interface Step {
   shift?: boolean;
   /** Probably a pure hardware control that sends nothing. */
   hardware?: boolean;
+  /** Skipping is recommended; the text says why. */
+  skipHint?: string;
   pad?: PadRef;
 }
 
@@ -47,6 +49,8 @@ export interface WizardState {
   shift: string[];
   /** null = LED test not answered yet. */
   ledFeedback: boolean | null;
+  /** "Only missing elements": ids of the steps the run visits; without it, all steps. */
+  todo?: string[];
 }
 
 export const newState = (preset: string): WizardState => ({
@@ -54,10 +58,8 @@ export const newState = (preset: string): WizardState => ({
 });
 
 // ---- detection -------------------------------------------------------------
-export interface Buf {
-  key: string;
-  vals: number[];
-}
+/** Values received in the current step, per message key. */
+export type Buf = Record<string, number[]>;
 export interface Hit {
   key: string;
   mode: MapMode;
@@ -76,6 +78,31 @@ export function encoderMode(vals: number[]): MapMode {
   return "abs";
 }
 
+/** How many values the busiest key of the step has delivered. */
+export const progress = (buf: Buf | null) => Math.max(0, ...Object.values(buf ?? {}).map((v) => v.length));
+
+/** The two keys of a possible 14-bit CC pair (MSB on CC 0…31, LSB on CC + 32). */
+function pairOf(key: string): { msb: string; other: string } | null {
+  const [kind, ch, n] = key.split(":");
+  const num = Number(n);
+  if (kind !== "cc" || num >= 64) return null;
+  const msb = `cc:${ch}:${num < 32 ? num : num - 32}`;
+  return { msb, other: num < 32 ? `cc:${ch}:${num + 32}` : msb };
+}
+
+/** What a fader/encoder key becomes: a 14-bit pair is stored as one element under its MSB. */
+function movingHit(step: Step, buf: Buf, key: string): Hit {
+  const vals = buf[key] ?? [];
+  if (step.kind === "encoder") {
+    let mode: MapMode = key.startsWith("cc") ? encoderMode(vals) : "abs";
+    if (mode === "abs" && step.ctl === "lib.scroll") mode = "relative";
+    return { key, mode };
+  }
+  const pair = pairOf(key);
+  if (pair && (buf[pair.other]?.length ?? 0) >= 2) return { key: pair.msb, mode: "abs14" };
+  return { key, mode: "abs" };
+}
+
 /** Feeds one message into a step; `hit` is set once the element is recognised. */
 export function detect(step: Step, buf: Buf | null, msg: MidiMsg): { buf: Buf | null; hit?: Hit } {
   if (step.kind === "button" || step.kind === "hold" || step.kind === "shiftkey") {
@@ -83,23 +110,42 @@ export function detect(step: Step, buf: Buf | null, msg: MidiMsg): { buf: Buf | 
     return { buf: null, hit: { key: msg.key, mode: "button" } };
   }
   if (msg.kind === "note") return { buf };
-  const v = Math.round(msg.val);
-  const next: Buf = { key: msg.key, vals: buf?.key === msg.key ? [...buf.vals, v] : [v] };
-  if (next.vals.length < NEEDED) return { buf: next };
-  if (step.kind === "encoder") {
-    let mode: MapMode = msg.kind === "cc" ? encoderMode(next.vals) : "abs";
-    if (mode === "abs" && step.ctl === "lib.scroll") mode = "relative";
-    return { buf: null, hit: { key: msg.key, mode } };
-  }
-  if (new Set(next.vals).size < 2) return { buf: next }; // a fader has to move
-  return { buf: null, hit: { key: msg.key, mode: "abs" } };
+  const vals = [...(buf?.[msg.key] ?? []), Math.round(msg.val)];
+  const next: Buf = { ...buf, [msg.key]: vals };
+  if (vals.length < NEEDED) return { buf: next };
+  if (step.kind === "axis" && new Set(vals).size < 2) return { buf: next }; // a fader has to move
+  return { buf: null, hit: movingHit(step, next, msg.key) };
 }
+
+/** No clear winner after a while: take the CC / pitch bend that was sent most often. */
+export function fallbackHit(step: Step, buf: Buf | null): Hit | undefined {
+  if (step.kind !== "axis" && step.kind !== "encoder") return undefined;
+  const best = Object.entries(buf ?? {}).sort((a, b) => b[1].length - a[1].length)[0];
+  return best && best[1].length >= 2 ? movingHit(step, buf ?? {}, best[0]) : undefined;
+}
+
+/**
+ * The SHIFT buttons are never a candidate for another element (their note-off included) —
+ * except in the steps that are about that very button.
+ */
+export const isShiftMsg = (st: WizardState, step: Step, msg: MidiMsg) =>
+  msg.kind !== "pb" && st.shift.includes(msg.key) && step.kind !== "shiftkey" && !isPadMode(step);
+
+/**
+ * SHIFT step: this key is already assigned without SHIFT, so the controller sends nothing of
+ * its own for the combination. It is stored on the app's SHIFT layer ("shift+") — after a
+ * short wait, in case a message of its own still follows.
+ */
+export const sameAsUnshifted = (st: WizardState, step: Step, key: string) =>
+  !!step.shift && !!clearStep(st, step).map[key];
 
 // ---- assignments -----------------------------------------------------------
 const isPadCtl = (deck: DeckId, ctl: string) => new RegExp(`^${deck}\\.(hc|pad)\\d$`).test(ctl);
 const sharedDeck = (map: MidiMap, deck: DeckId) =>
   Object.values(map).some((m) => new RegExp(`^${deck}\\.pad\\d$`).test(m.ctl));
-const isPadMode = (step: Step) => !!step.ctl?.endsWith(".padMode");
+function isPadMode(step: Step) {
+  return !!step.ctl?.endsWith(".padMode");
+}
 
 const without = <T,>(rec: Record<string, T>, key: string) => {
   const next = { ...rec };
@@ -203,11 +249,40 @@ function dropShift(st: WizardState, key: string): WizardState {
   return { ...st, shift: st.shift.filter((k) => k !== key), results };
 }
 
-/** Next / previous step, jumping over pad steps the app took over ("shared"). */
+/** Next / previous step, jumping over pad steps the app took over ("shared") and steps that are not to do. */
 export function seek(st: WizardState, steps: Step[], from: number, dir: 1 | -1): number {
+  const jump = (id: string) => st.results[id]?.note === "shared" || (!!st.todo && !st.todo.includes(id));
   let i = from + dir;
-  while (i >= 0 && i < steps.length && st.results[steps[i]?.id ?? ""]?.note === "shared") i += dir;
-  return Math.max(0, Math.min(steps.length, i));
+  while (i >= 0 && i < steps.length && jump(steps[i]?.id ?? "")) i += dir;
+  if (i < 0) return Math.min(from, steps.length); // nothing before: stay
+  return Math.min(steps.length, i);
+}
+
+/**
+ * "Only missing elements": starts from a finished setup (a preset). Every step the setup
+ * already covers counts as done; steps without a function or with a skip recommendation
+ * count as skipped; the rest is to do.
+ */
+export function stateFromProfile(preset: string, steps: Step[], p: Profile): WizardState {
+  const st: WizardState = { ...newState(preset), map: { ...p.map }, shift: [...p.shift] };
+  const shiftKeys = [...p.shift];
+  for (const s of steps) {
+    if (s.kind === "shiftkey") {
+      const key = shiftKeys.shift();
+      if (key) st.results[s.id] = { status: "done", key, mode: "button" };
+      continue;
+    }
+    if (s.pad && s.pad.mode !== "hotcue" && sharedDeck(st.map, s.pad.deck)) {
+      st.results[s.id] = { status: "done", note: "shared" };
+      continue;
+    }
+    const ctl = targetOf(st, s);
+    const found = ctl ? Object.entries(st.map).find(([, m]) => m.ctl === ctl) : undefined;
+    if (found) st.results[s.id] = { status: "done", key: found[0], mode: found[1].mode };
+    else if (!s.ctl || s.skipHint) st.results[s.id] = { status: "skipped" };
+  }
+  st.todo = steps.filter((s) => !st.results[s.id]).map((s) => s.id);
+  return st;
 }
 
 // ---- summary and export ----------------------------------------------------
@@ -220,7 +295,7 @@ export function keyText(key: string): string {
 }
 
 const MODE_TEXT: Record<MapMode, string> = {
-  button: "Taste", abs: "Regler", relative: "Encoder (1/127)", relative64: "Encoder (63/65)",
+  button: "Taste", abs: "Regler", abs14: "Regler (14 Bit)", relative: "Encoder (1/127)", relative64: "Encoder (63/65)",
 };
 
 export interface Row {
@@ -288,6 +363,7 @@ export function sanitizeSteps(raw: unknown): Step[] {
     };
     if (o["shift"] === true) step.shift = true;
     if (o["hardware"] === true) step.hardware = true;
+    if (typeof o["skipHint"] === "string" && o["skipHint"]) step.skipHint = o["skipHint"];
     if (pad && typeof pad === "object") {
       const p = pad as Record<string, unknown>;
       const n = Number(p["n"]);

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { toggleKill } from "@/controls/modes";
-import { lookup, parseMidi, relTicks, sanitizeProfile, type MidiMsg } from "@/midi/mapping";
+import { lookup, msbKeyOf, parseMidi, relTicks, sanitizeProfile, value14, type MidiMsg } from "@/midi/mapping";
 import preset from "@/midi/presets/numark-mixtrack-go.json";
 import {
-  applyHit, detect, genericSteps, ledKeys, newState, profileOf, sanitizeSteps, seek, skipStep, summary,
-  toPreset, type Buf, type Step, type WizardState,
+  applyHit, detect, fallbackHit, genericSteps, isShiftMsg, ledKeys, newState, profileOf, sameAsUnshifted,
+  sanitizeSteps, seek, skipStep, stateFromProfile, summary, toPreset, type Buf, type Step, type WizardState,
 } from "@/midi/wizard";
 
 const STEPS = sanitizeSteps(preset.steps);
@@ -49,7 +49,7 @@ function messagesFor(s: Step, i: number): MidiMsg[] {
 function runAll() {
   let st = newState("numark-mixtrack-go");
   STEPS.forEach((s, i) => {
-    if (s.hardware) st = skipStep(st, s);
+    if (s.skipHint) st = skipStep(st, s);
     else st = state(feed(st, s, messagesFor(s, i), !!s.shift));
   });
   return st;
@@ -106,10 +106,8 @@ describe("setup assistant: complete run for the Numark Mixtrack GO", () => {
   const st = runAll();
   const rows = summary(st, STEPS);
 
-  it("has a step for every element and no invented MIDI numbers in the preset", () => {
+  it("has a step for every element", () => {
     expect(STEPS.length).toBe(preset.steps.length);
-    expect(preset.map).toEqual({});
-    expect(preset.shift).toEqual([]);
     expect(new Set(STEPS.map((s) => s.id)).size).toBe(STEPS.length);
   });
 
@@ -117,7 +115,7 @@ describe("setup assistant: complete run for the Numark Mixtrack GO", () => {
     expect(rows.filter((r) => r.status === "open")).toEqual([]);
     expect(rows.filter((r) => r.status === "skipped").map((r) => r.step.element)).toEqual(["MAIN LEVEL", "CUE LEVEL"]);
     const targets = new Set(Object.values(st.map).map((m) => m.ctl));
-    for (const s of STEPS) if (s.ctl && !s.hardware) expect(targets.has(s.ctl), s.id).toBe(true);
+    for (const s of STEPS) if (s.ctl && !s.skipHint) expect(targets.has(s.ctl), s.id).toBe(true);
     expect(st.shift.length).toBe(2);
   });
 
@@ -139,6 +137,107 @@ describe("setup assistant: complete run for the Numark Mixtrack GO", () => {
     // an old file with a bare mapping still loads
     expect(sanitizeProfile({ "note:0:1": { ctl: "A.play", mode: "button" } })).toMatchObject({ shift: [], ledFeedback: true });
     expect(ledKeys(st.map).every((k) => !k.startsWith("shift+"))).toBe(true);
+  });
+});
+
+describe("setup assistant: findings of the first hardware run", () => {
+  const PROFILE = sanitizeProfile(preset);
+  const start = () => stateFromProfile("numark-mixtrack-go", STEPS, PROFILE);
+
+  it("the preset holds the measured setup, without MAIN LEVEL and CUE LEVEL", () => {
+    const targets = Object.values(PROFILE.map).map((m) => m.ctl);
+    expect(targets).not.toContain("master");
+    expect(targets).not.toContain("hpvol");
+    expect(PROFILE.map["note:0:32"]?.ctl).toBe("filterlow");
+    expect(PROFILE.map["note:4:20"]?.ctl).toBe("A.pad1");
+    expect(PROFILE.shift).toEqual(["note:4:0", "note:5:0"]);
+    expect(PROFILE.ledFeedback).toBe(true);
+    expect(step("master").skipHint).toBeTruthy();
+    expect(step("hpvol").skipHint).toBeTruthy();
+  });
+
+  it("\"only missing elements\" visits exactly the steps the preset leaves open", () => {
+    const st = start();
+    const keys = ["hcdel1", "hcdel2", "hcdel3", "hcdel4", "stutter", "keylock", "toStart"];
+    expect(st.todo).toEqual([
+      "A.pitch", "B.pitch", ...keys.map((k) => `shift.A.${k}`), ...keys.map((k) => `shift.B.${k}`),
+    ]);
+    expect(st.results["master"]).toEqual({ status: "skipped" });
+    expect(st.results["A.hc1"]).toMatchObject({ status: "done", key: "note:4:20" });
+    expect(st.results["A.loop4"]).toEqual({ status: "done", note: "shared" });
+    expect(st.results["B.shift"]).toMatchObject({ key: "note:5:0" });
+    // walks only through the open steps and then reaches the end
+    const seen: string[] = [];
+    for (let i = seek(st, STEPS, -1, 1); i < STEPS.length; i = seek(st, STEPS, i, 1)) seen.push(STEPS[i]?.id ?? "");
+    expect(seen).toEqual(st.todo);
+    const firstOpen = STEPS.findIndex((s) => s.id === "A.pitch");
+    expect(seek(st, STEPS, firstOpen, -1)).toBe(firstOpen); // nothing before the first open step
+    expect(summary(st, STEPS).filter((r) => r.status === "open").length).toBe(16);
+  });
+
+  it("SHIFT steps: the SHIFT note that arrives first is never the candidate", () => {
+    const st = start();
+    const del = step("shift.A.hcdel1");
+    const shiftOn = msg([0x94, 0, 127]);
+    const shiftOff = msg([0x84, 0, 0]);
+    expect(isShiftMsg(st, del, shiftOn)).toBe(true);
+    expect(isShiftMsg(st, del, shiftOff)).toBe(true);
+    expect(isShiftMsg(st, del, noteOn(4, 20))).toBe(false);
+    expect(isShiftMsg(st, step("A.padMode"), shiftOn)).toBe(false); // the step about that very button
+    expect(isShiftMsg(st, step("A.shift"), shiftOn)).toBe(false);
+  });
+
+  it("SHIFT steps: a key that is assigned without SHIFT goes to the shift+ layer, a new one is stored as it is", () => {
+    const st = start();
+    const del = step("shift.A.hcdel1");
+    expect(sameAsUnshifted(st, del, "note:4:20")).toBe(true); // the pad itself
+    expect(sameAsUnshifted(st, del, "note:4:40")).toBe(false); // a note the controller sends only with SHIFT
+    expect(sameAsUnshifted(st, step("A.play"), "note:4:20")).toBe(false); // only in SHIFT steps
+    const layer = state(applyHit(st, STEPS, del, { key: "note:4:20", mode: "button" }, true));
+    expect(layer.map["shift+note:4:20"]?.ctl).toBe("A.hcdel1");
+    expect(layer.map["note:4:20"]?.ctl).toBe("A.pad1"); // the pad keeps its function
+    const own = state(applyHit(st, STEPS, del, { key: "note:4:40", mode: "button" }, false));
+    expect(own.map["note:4:40"]?.ctl).toBe("A.hcdel1");
+    expect(sameAsUnshifted(layer, del, "note:4:20")).toBe(true); // doing the step again behaves the same
+  });
+
+  it("pitch fader as 14-bit CC pair becomes one element (abs14) under the MSB", () => {
+    const pitch = step("A.pitch");
+    const pair = (msb: number, lsb: number) => [cc(0, 9, msb), cc(0, 41, lsb)];
+    const r = feed(start(), pitch, [...pair(64, 0), ...pair(64, 50), ...pair(65, 10), ...pair(66, 90)]);
+    expect(state(r).map["cc:0:9"]).toEqual({ ctl: "A.pitch", mode: "abs14" });
+    expect(state(r).map["cc:0:41"]).toBeUndefined();
+    // LSB first works as well
+    const r2 = feed(start(), pitch, [cc(0, 41, 5), cc(0, 9, 64), cc(0, 41, 60), cc(0, 9, 64), cc(0, 41, 110)]);
+    expect(state(r2).map["cc:0:9"]?.mode).toBe("abs14");
+    expect(sanitizeProfile({ map: state(r).map }).map["cc:0:9"]?.mode).toBe("abs14");
+  });
+
+  it("joins both halves of a 14-bit pair to one value", () => {
+    const parts: Record<string, [number, number]> = {};
+    expect(msbKeyOf(cc(0, 41, 0))).toBe("cc:0:9");
+    expect(msbKeyOf(cc(0, 9, 0))).toBeUndefined();
+    expect(value14(parts, "cc:0:9", "lsb", 100)).toBeNull(); // no MSB yet
+    expect(value14(parts, "cc:0:9", "msb", 64)).toBeCloseTo(64 + 100 / 128);
+    expect(value14(parts, "cc:0:9", "lsb", 0)).toBe(64); // fader centre
+    expect(value14(parts, "cc:0:9", "msb", 127)).toBe(127);
+  });
+
+  it("pitch bend is assigned even when other messages come in between", () => {
+    const r = feed(start(), step("B.pitch"), [msg([0xe1, 0, 10]), cc(3, 50, 1), msg([0xe1, 0, 60]), cc(3, 51, 1), msg([0xe1, 0, 120])]);
+    expect(state(r).map["pb:1:0"]).toEqual({ ctl: "B.pitch", mode: "abs" });
+  });
+
+  it("fallback: without a clear winner the most frequent CC / pitch bend is taken", () => {
+    const pitch = step("A.pitch");
+    let buf: Buf | null = null;
+    for (const m of [cc(0, 9, 64), cc(0, 41, 3), cc(0, 9, 64), cc(0, 41, 3), cc(2, 7, 1)]) buf = detect(pitch, buf, m).buf;
+    expect(fallbackHit(pitch, buf)).toEqual({ key: "cc:0:9", mode: "abs14" });
+    expect(fallbackHit(pitch, detect(pitch, null, cc(2, 7, 1)).buf)).toBeUndefined(); // a single value is not enough
+    expect(fallbackHit(step("A.play"), buf)).toBeUndefined();
+    let pb: Buf | null = null;
+    for (const m of [msg([0xe0, 0, 64]), msg([0xe0, 1, 64]), cc(2, 7, 1)]) pb = detect(pitch, pb, m).buf;
+    expect(fallbackHit(pitch, pb)).toEqual({ key: "pb:0:0", mode: "abs" });
   });
 });
 

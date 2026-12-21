@@ -61,6 +61,20 @@ jobs:
       - name: Hauptprozess bündeln
         run: node electron/bundle.cjs
 
+      # Manueller Start: Ein veröffentlichtes Release braucht einen vorhandenen Tag (sonst Fehler 422).
+      # Ein mit GITHUB_TOKEN gepushter Tag startet keinen zweiten Lauf.
+      - name: Tag anlegen, falls er fehlt (manueller Start)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          TAG="v$(node -p "require('./package.json').version")"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG existiert bereits."
+          else
+            git tag "$TAG"
+            git push origin "refs/tags/$TAG"
+            echo "Tag $TAG angelegt."
+          fi
+
       - name: Installer bauen und veröffentlichen
         run: >
           npx electron-builder --config electron-builder.json --win nsis --x64 --publish always
