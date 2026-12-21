@@ -33,6 +33,7 @@ export interface UiState {
   recording: boolean;
   recFormat: "wav" | "mp3";
   xfCurve: "soft" | "normal" | "cut";
+  echoOut: boolean;
   /** Start time of the running recording (ms), null when not recording. */
   recStart: number | null;
   /** File of the last finished recording (desktop app only). */
@@ -62,6 +63,7 @@ export const useStore = create<UiState>(() => ({
   sort: "added",
   sel: 0,
   recording: false,
+  echoOut: false,
   xfCurve: ((): "soft" | "normal" | "cut" => {
     const c = typeof localStorage !== "undefined" ? localStorage.getItem("webdj-xfcurve") : null;
     return c === "normal" || c === "cut" ? c : "soft";

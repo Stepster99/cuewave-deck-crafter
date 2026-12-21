@@ -1,6 +1,6 @@
 /** Button/LED state derived from the decks — shown on screen and sent to the controller. */
 import { decks } from "@/audio/decks";
-import { echoOn } from "@/controls/actions";
+import { echoOn, echoOutRunning } from "@/controls/actions";
 import { DECK_IDS, otherDeck } from "@/controls/defs";
 import { modes, PAD_LOOPS } from "@/controls/modes";
 
@@ -26,7 +26,7 @@ export function ledState(): Record<string, boolean> {
     for (let i = 0; i < 4; i++) // pads follow the pad mode the app keeps
       s[`${dk}.pad${i + 1}`] = !!s[`${dk}.${m.padMode === "hotcue" ? `hc${i + 1}` : PAD_LOOPS[i]}`];
   }
-  s["fadefx"] = DECK_IDS.some(echoOn);
+  s["fadefx"] = echoOutRunning();
   s["filterlow"] = modes.filterLow;
   s["vinyl"] = modes.A.vinyl && modes.B.vinyl;
   return s;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computePeaks, detectBPM } from "@/audio/analysis";
-import { cueMixGains, echoDelay, faderGain, filterSetting, phaseShift, syncPitch, xfadeGains } from "@/audio/math";
+import { cueMixGains, echoOutDeck, echoDelay, faderGain, filterSetting, phaseShift, syncPitch, xfadeGains } from "@/audio/math";
 import { posToValue, valueToPos } from "@/controls/defs";
 import { absValue, assign, learnMode, ledMessage, parseMidi, relDelta } from "@/midi/mapping";
 
@@ -147,5 +147,15 @@ describe("MIDI mapping", () => {
     expect(ledMessage("note:1:11", true)).toEqual([0x91, 11, 127]);
     expect(ledMessage("cc:0:5", false)).toEqual([0xb0, 5, 0]);
     expect(ledMessage("pb:0:0", true)).toBeNull();
+  });
+});
+
+describe("Fade FX echo-out", () => {
+  it("picks the deck that goes out", () => {
+    expect(echoOutDeck({ A: true, B: false }, 0.9)).toBe("A");
+    expect(echoOutDeck({ A: false, B: true }, 0.1)).toBe("B");
+    expect(echoOutDeck({ A: true, B: true }, 0.2)).toBe("A");
+    expect(echoOutDeck({ A: true, B: true }, 0.8)).toBe("B");
+    expect(echoOutDeck({ A: false, B: false }, 0.5)).toBeNull();
   });
 });

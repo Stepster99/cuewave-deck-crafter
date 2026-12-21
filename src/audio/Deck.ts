@@ -63,6 +63,7 @@ export class Deck {
   private readonly mid = this.eq("peaking", 1000);
   private readonly hi = this.eq("highshelf", 4000);
   private readonly filt = ctx.createBiquadFilter();
+  private readonly dry = ctx.createGain();
   private readonly send = ctx.createGain();
   private readonly delay = ctx.createDelay(2);
   private readonly fb = ctx.createGain();
@@ -85,7 +86,7 @@ export class Deck {
     this.an.fftSize = 1024;
 
     src.connect(this.trim).connect(this.lo).connect(this.mid).connect(this.hi).connect(this.filt);
-    this.filt.connect(this.vol);
+    this.filt.connect(this.dry).connect(this.vol);
     this.filt.connect(this.send).connect(this.delay); // echo send: off → the tail rings out
     this.delay.connect(this.fb).connect(this.delay);
     this.delay.connect(this.wet).connect(this.vol);
@@ -198,6 +199,7 @@ export class Deck {
     }
   }
 
+  private echoLevel = 0;
   beatLen() {
     return this.bpm ? 60 / this.bpm : 0.5;
   }
@@ -225,9 +227,36 @@ export class Deck {
     this[band].gain.value = db;
   }
   setEcho(v: number) {
+    this.echoLevel = v;
     // Only the send is switched, smoothly; what is already in the delay keeps echoing and fades away.
     this.send.gain.setTargetAtTime(v * 0.8, ctx.currentTime, 0.015);
     this.delay.delayTime.value = echoDelay(this.beatLen(), this.rate);
+  }
+  /**
+   * Echo-out: the echo catches the music for one beat, then the dry signal stops
+   * and only the echo tail keeps ringing until it has died away. Then the deck pauses
+   * and everything is reset. Resolves when finished.
+   */
+  echoOut(): Promise<void> {
+    const t = ctx.currentTime;
+    const beat = this.beatLen();
+    this.delay.delayTime.setValueAtTime(echoDelay(beat, this.rate), t);
+    this.fb.gain.setTargetAtTime(0.62, t, 0.01);
+    this.send.gain.cancelScheduledValues(t);
+    this.send.gain.setTargetAtTime(0.8, t, 0.01);
+    this.send.gain.setTargetAtTime(0, t + beat, 0.02);
+    this.dry.gain.setTargetAtTime(0, t + beat, 0.03);
+    const tail = Math.min(10, Math.max(3, beat * 8));
+    return new Promise((done) =>
+      setTimeout(() => {
+        this.stop();
+        const n = ctx.currentTime;
+        this.dry.gain.setTargetAtTime(1, n, 0.01);
+        this.fb.gain.setTargetAtTime(0.45, n, 0.01);
+        this.send.gain.setTargetAtTime(this.echoLevel * 0.8, n, 0.01);
+        done();
+      }, (beat + tail) * 1000),
+    );
   }
   setFilter(v: number) {
     const f = filterSetting(v);

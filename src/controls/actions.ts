@@ -1,7 +1,7 @@
 /** Actions — screen controls, MIDI and keyboard all go through these. */
 import { decks } from "@/audio/decks";
 import { setCueMix, setHeadphoneVolume, setMasterVolume } from "@/audio/engine";
-import { phaseShift, syncPitch, xfadeGains, type XfadeCurve } from "@/audio/math";
+import { echoOutDeck, phaseShift, syncPitch, xfadeGains, type XfadeCurve } from "@/audio/math";
 import { libLoad, libMove } from "@/library/library";
 import { useStore } from "@/store";
 import { BTN_KEYS, DECK_IDS, otherDeck, type DeckId } from "./defs";
@@ -16,6 +16,33 @@ export const echoOn = (dk: DeckId) => ctlNow(`${dk}.echo`) > 0.01;
 type Action = (v: number) => void;
 
 let xfPos = 0.5;
+let echoOutBusy = false;
+export const echoOutRunning = () => echoOutBusy;
+
+async function echoOut() {
+  if (echoOutBusy) return;
+  const out = echoOutDeck({ A: decks.A.playing, B: decks.B.playing }, xfPos);
+  if (!out) return;
+  const into = otherDeck(out);
+  echoOutBusy = true;
+  useStore.setState({ echoOut: true });
+  if (!decks[into].playing) decks[into].start();
+  // Glide the crossfader over to the other deck in about 4 beats.
+  const from = xfPos, to = into === "B" ? 1 : 0;
+  const ms = Math.min(8000, Math.max(1500, decks[out].beatLen() * 4000));
+  const t0 = performance.now();
+  const glide = setInterval(() => {
+    const k = Math.min(1, (performance.now() - t0) / ms);
+    setCtl("xfader", from + (to - from) * k);
+    if (k >= 1) clearInterval(glide);
+  }, 20);
+  try {
+    await decks[out].echoOut();
+  } finally {
+    echoOutBusy = false;
+    useStore.setState({ echoOut: false });
+  }
+}
 export function setXfadeCurve(c: XfadeCurve) {
   localStorage.setItem("webdj-xfcurve", c);
   useStore.setState({ xfCurve: c });
@@ -113,10 +140,8 @@ export const actions: Record<string, Action> = {
   "lib.up": (d) => { if (d > 0) libMove(-1); },
   "lib.down": (d) => { if (d > 0) libMove(1); },
   "lib.scroll": (v) => libMove(v), // relative encoder
-  fadefx: (v) => { // echo on/off for both decks
-    if (v <= 0) return;
-    const on = DECK_IDS.some(echoOn);
-    for (const dk of DECK_IDS) setCtl(`${dk}.echo`, on ? 0 : ECHO_ON);
+  fadefx: (v) => { // Echo-Out: current deck rings out with echo, crossfader moves to the other deck
+    if (v > 0) void echoOut();
   },
   filterlow: (v) => { // the controller's filter knob drives EQ low instead (see midi.ts)
     if (v <= 0) return;

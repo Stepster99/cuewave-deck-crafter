@@ -59,7 +59,7 @@ const DECK_LABELS: Record<string, string> = {
 const GLOBAL_LABELS: Record<string, string> = {
   xfader: "Crossfader", master: "Master-Lautstärke", cuemix: "Kopfhörer: Cue ↔ Master",
   hpvol: "Kopfhörer-Lautstärke", "lib.up": "Bibliothek: nach oben", "lib.down": "Bibliothek: nach unten",
-  "lib.scroll": "Bibliothek: Browse-Encoder", fadefx: "Echo an/aus (beide Decks)",
+  "lib.scroll": "Bibliothek: Browse-Encoder", fadefx: "Echo-Out: Lied mit Echo ausklingen lassen und zum anderen Deck überblenden",
   filterlow: "Filter-Regler steuert EQ Low", vinyl: "Scratch-Modus an/aus (beide Decks)",
   shift: "SHIFT-Taste (halten)",
 };

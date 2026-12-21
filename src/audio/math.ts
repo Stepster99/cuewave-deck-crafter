@@ -60,3 +60,12 @@ export function phaseShift(ownPos: number, ownBeat: number, otherPos: number, ot
   if (df < -0.5) df += 1;
   return df * ownBeat;
 }
+
+/** Which deck is going out: the playing one, or the one the crossfader favours if both play. */
+export function echoOutDeck(playing: { A: boolean; B: boolean }, xf: number): "A" | "B" | null {
+  if (playing.A && playing.B) return xf <= 0.5 ? "A" : "B";
+  if (playing.A) return "A";
+  if (playing.B) return "B";
+  return null;
+}
+
