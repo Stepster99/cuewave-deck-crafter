@@ -1,3 +1,6 @@
+> **Arbeitsweise (ab Version 1.0.3):** Kein Lovable mehr. Entwickelt wird nur noch auf dem Zweig `desktop`
+> (Code, Oberfläche, Releases über GitHub Actions „Release“ mit Branch `desktop`). `main` bleibt eingefroren.
+
 <!-- LOVABLE:BEGIN -->
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
