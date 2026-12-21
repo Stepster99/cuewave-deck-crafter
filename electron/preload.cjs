@@ -13,4 +13,8 @@ contextBridge.exposeInMainWorld("webdjDesktop", {
     ipcRenderer.on("desktop:status", listener);
     return () => ipcRenderer.removeListener("desktop:status", listener);
   },
+  recOpen: (format, name, header) => ipcRenderer.invoke("rec:open", format, name, header),
+  recWrite: (id, data) => ipcRenderer.invoke("rec:write", id, data),
+  recClose: (id) => ipcRenderer.invoke("rec:close", id),
+  recReveal: (file) => ipcRenderer.invoke("rec:reveal", file),
 });

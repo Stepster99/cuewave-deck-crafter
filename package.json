@@ -1,6 +1,6 @@
 {
   "name": "webdj-pro",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "WebDJ Pro – 2-Deck-DJ-Software",
   "repository": {
     "type": "git",
@@ -28,6 +28,7 @@
     "cross-spawn": "7.1.2"
   },
   "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource/chakra-petch": "^5.3.1",
     "@hookform/resolvers": "^5.2.2",

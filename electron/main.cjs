@@ -89,6 +89,7 @@ function own(event) {
 ipcMain.handle("desktop:version", (event) => (own(event) ? app.getVersion() : ""));
 ipcMain.handle("desktop:status", (event) => (own(event) && updater ? updater.status() : { state: "disabled" }));
 ipcMain.handle("desktop:check", (event) => (own(event) && updater ? updater.check() : { state: "disabled" }));
+require("./recorder.cjs").registerRecorder({ app, ipcMain, shell, own });
 
 function createWindow() {
   // MIDI controllers (incl. SysEx), audio devices and output selection work without a prompt.

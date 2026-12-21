@@ -1,6 +1,8 @@
 import { Circle, Download, Trash2, Upload, Wand2 } from "lucide-react";
-import { useRef } from "react";
-import { toggleRecording } from "@/audio/recorder";
+import { useEffect, useRef, useState } from "react";
+import { revealLastRecording, setRecFormat, toggleRecording } from "@/audio/recorder";
+import { recTime } from "@/audio/wav";
+import { desktopApi } from "@/desktop/bridge";
 import { HIDDEN_CTLS, HIDDEN_LABELS } from "@/controls/defs";
 import { cn } from "@/lib/utils";
 import {
@@ -22,6 +24,15 @@ export function Header() {
   const inputs = useStore((s) => s.midiInputs);
   const mapCount = useStore((s) => s.mapCount);
   const recording = useStore((s) => s.recording);
+  const recFormat = useStore((s) => s.recFormat);
+  const recStart = useStore((s) => s.recStart);
+  const lastRecording = useStore((s) => s.lastRecording);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!recStart) return;
+    const t = setInterval(() => tick((n) => n + 1), 500);
+    return () => clearInterval(t);
+  }, [recStart]);
   const logLine = useStore((s) => s.log);
   const file = useRef<HTMLInputElement>(null);
   const hidden = (HIDDEN_CTLS as readonly string[]).includes(learnTarget ?? "") ? (learnTarget ?? "") : "";
@@ -94,6 +105,17 @@ export function Header() {
             e.target.value = "";
           }}
         />
+        <select
+          aria-label="Aufnahmeformat"
+          title="Aufnahmeformat"
+          value={recFormat}
+          disabled={recording}
+          onChange={(e) => setRecFormat(e.target.value === "mp3" ? "mp3" : "wav")}
+          className={cn(btn, "pr-1")}
+        >
+          <option value="wav">WAV</option>
+          <option value="mp3">MP3</option>
+        </select>
         <button
           type="button"
           aria-pressed={recording}
@@ -101,8 +123,13 @@ export function Header() {
           className={cn(btn, recording && "border-rec bg-rec text-foreground")}
         >
           <Circle className={cn("size-3 fill-rec text-rec", recording && "animate-pulse fill-foreground text-foreground")} />
-          REC
+          {recording && recStart ? recTime(Date.now() - recStart) : "REC"}
         </button>
+        {!recording && lastRecording && desktopApi()?.recReveal && (
+          <button type="button" onClick={revealLastRecording} className={btn} title={lastRecording}>
+            Aufnahme zeigen
+          </button>
+        )}
       </header>
       <div
         role="status"

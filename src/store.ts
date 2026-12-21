@@ -31,6 +31,11 @@ export interface UiState {
   sort: LibSort;
   sel: number;
   recording: boolean;
+  recFormat: "wav" | "mp3";
+  /** Start time of the running recording (ms), null when not recording. */
+  recStart: number | null;
+  /** File of the last finished recording (desktop app only). */
+  lastRecording: string | null;
   outputs: Device[];
   outMaster: string;
   outHp: string;
@@ -56,6 +61,9 @@ export const useStore = create<UiState>(() => ({
   sort: "added",
   sel: 0,
   recording: false,
+  recFormat: typeof localStorage !== "undefined" && localStorage.getItem("webdj-rec-format") === "mp3" ? "mp3" : "wav",
+  recStart: null,
+  lastRecording: null,
   outputs: [],
   outMaster: "",
   outHp: "off",
