@@ -160,19 +160,22 @@ describe("setup assistant: findings of the first hardware run", () => {
     const st = start();
     const keys = ["hcdel1", "hcdel2", "hcdel3", "hcdel4", "stutter", "keylock", "toStart"];
     expect(st.todo).toEqual([
-      "A.pitch", "B.pitch", ...keys.map((k) => `shift.A.${k}`), ...keys.map((k) => `shift.B.${k}`),
+      ...keys.map((k) => `shift.A.${k}`), ...keys.map((k) => `shift.B.${k}`),
     ]);
     expect(st.results["master"]).toEqual({ status: "skipped" });
     expect(st.results["A.hc1"]).toMatchObject({ status: "done", key: "note:4:20" });
     expect(st.results["A.loop4"]).toEqual({ status: "done", note: "shared" });
     expect(st.results["B.shift"]).toMatchObject({ key: "note:5:0" });
+    // pitch faders: 14-bit pairs CC 9/41 on channels 1 and 2, read from the hardware status line
+    expect(st.results["A.pitch"]).toMatchObject({ status: "done", key: "cc:0:9" });
+    expect(st.results["B.pitch"]).toMatchObject({ status: "done", key: "cc:1:9" });
     // walks only through the open steps and then reaches the end
     const seen: string[] = [];
     for (let i = seek(st, STEPS, -1, 1); i < STEPS.length; i = seek(st, STEPS, i, 1)) seen.push(STEPS[i]?.id ?? "");
     expect(seen).toEqual(st.todo);
-    const firstOpen = STEPS.findIndex((s) => s.id === "A.pitch");
+    const firstOpen = STEPS.findIndex((s) => s.id === "shift.A.hcdel1");
     expect(seek(st, STEPS, firstOpen, -1)).toBe(firstOpen); // nothing before the first open step
-    expect(summary(st, STEPS).filter((r) => r.status === "open").length).toBe(16);
+    expect(summary(st, STEPS).filter((r) => r.status === "open").length).toBe(14);
   });
 
   it("SHIFT steps: the SHIFT note that arrives first is never the candidate", () => {
