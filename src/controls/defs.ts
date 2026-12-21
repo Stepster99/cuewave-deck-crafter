@@ -35,20 +35,61 @@ for (const dk of DECK_IDS)
 export const BTN_KEYS = [
   "cue", "play", "sync", "keylock", "pfl", "nudgeP", "nudgeM", "hcdel",
   "loop1", "loop4", "loop8", "loopoff", "hc1", "hc2", "hc3", "hc4", "load",
+  "echoToggle", "vinyl", "jogTouch", "padMode", "acapella", "instru", "stutter", "toStart",
+  "hcdel1", "hcdel2", "hcdel3", "hcdel4", "pad1", "pad2", "pad3", "pad4",
 ] as const;
 
-/** Targets without an on-screen element (MIDI only) — selectable in learn mode. */
-export const HIDDEN_CTLS = ["A.load", "B.load", "lib.up", "lib.down", "lib.scroll"] as const;
-export const HIDDEN_LABELS: Record<string, string> = {
-  "A.load": "Auf Deck A laden",
-  "B.load": "Auf Deck B laden",
-  "lib.up": "Bibliothek: nach oben",
-  "lib.down": "Bibliothek: nach unten",
-  "lib.scroll": "Bibliothek: Browse-Encoder",
+/** Per-deck buttons that exist only on a controller (no on-screen element). */
+const DECK_HIDDEN = [
+  "load", "echoToggle", "vinyl", "jogTouch", "padMode", "acapella", "instru", "stutter", "toStart",
+  "hcdel1", "hcdel2", "hcdel3", "hcdel4", "pad1", "pad2", "pad3", "pad4",
+] as const;
+
+const DECK_LABELS: Record<string, string> = {
+  vol: "Kanal-Lautstärke", gain: "Gain", hi: "EQ High", mid: "EQ Mid", lo: "EQ Low", filter: "Filter",
+  echo: "Echo", pitch: "Pitch", jog: "Jogwheel", cue: "Cue", play: "Play/Pause", sync: "Sync",
+  keylock: "Key-Lock", pfl: "Vorhören (PFL)", nudgeP: "Nudge schneller", nudgeM: "Nudge langsamer",
+  hcdel: "Hot Cue löschen (DEL)", loop1: "Loop 1 Beat", loop4: "Loop 4 Beats", loop8: "Loop 8 Beats",
+  loopoff: "Loop beenden", load: "Track laden", echoToggle: "Echo an/aus",
+  vinyl: "Scratch-Modus (Vinyl) an/aus", jogTouch: "Jogwheel-Berührung (Scratch)",
+  padMode: "Pad-Modus wechseln (Hot Cue ↔ Loops)", acapella: "ACAPEL: Low- und Mid-Kill",
+  instru: "INSTRU: Mid-Kill", stutter: "Stutter (zurück zum Cue und weiterspielen)",
+  toStart: "Zum Trackanfang",
+};
+const GLOBAL_LABELS: Record<string, string> = {
+  xfader: "Crossfader", master: "Master-Lautstärke", cuemix: "Kopfhörer: Cue ↔ Master",
+  hpvol: "Kopfhörer-Lautstärke", "lib.up": "Bibliothek: nach oben", "lib.down": "Bibliothek: nach unten",
+  "lib.scroll": "Bibliothek: Browse-Encoder", fadefx: "Echo an/aus (beide Decks)",
+  filterlow: "Filter-Regler steuert EQ Low", vinyl: "Scratch-Modus an/aus (beide Decks)",
+  shift: "SHIFT-Taste (halten)",
 };
 
-export const isBtnCtl = (id: string) =>
-  /\.(cue|play|sync|keylock|pfl|nudgeP|nudgeM|hcdel|loop\d|loopoff|hc\d|load)$|^lib\.(up|down)$/.test(id);
+/** German name of any control id, for menus, the setup assistant and the test mode. */
+export function ctlLabel(id: string): string {
+  const g = GLOBAL_LABELS[id];
+  if (g) return g;
+  const [dk, k = ""] = id.split(".");
+  const m = /^(hcdel|hc|pad)(\d)$/.exec(k);
+  const name = m
+    ? m[1] === "hcdel" ? `Hot Cue ${m[2]} löschen` : m[1] === "hc" ? `Hot Cue ${m[2]}` : `Pad ${m[2]} (Hot Cue / Loop)`
+    : (DECK_LABELS[k] ?? k);
+  return `${name} · Deck ${dk}`;
+}
+
+/** Buttons that act on both decks or on the controller itself. */
+export const GLOBAL_BTNS = ["fadefx", "filterlow", "vinyl"] as const;
+
+/** Targets without an on-screen element (MIDI only) — selectable in learn mode. */
+export const HIDDEN_CTLS: readonly string[] = [
+  ...DECK_IDS.flatMap((dk) => DECK_HIDDEN.map((k) => `${dk}.${k}`)),
+  "lib.up", "lib.down", "lib.scroll", ...GLOBAL_BTNS, "shift",
+];
+export const HIDDEN_LABELS: Record<string, string> = Object.fromEntries(
+  HIDDEN_CTLS.map((c) => [c, ctlLabel(c)]),
+);
+
+/** Everything that is neither an axis nor the browse encoder is a button. */
+export const isBtnCtl = (id: string) => !RANGES[id] && id !== "lib.scroll";
 
 const isEq = (id: string) => /\.(hi|mid|lo)$/.test(id);
 /** Controls whose resting point sits in the middle of their travel. */

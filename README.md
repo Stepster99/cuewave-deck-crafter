@@ -52,3 +52,14 @@ npm run electron:build   # baut die App und packt sie; Ausgabe in release/
 - TypeScript
 - React
 - Tailwind CSS
+
+## Controller einrichten (Assistent)
+
+Der Button „Controller einrichten“ führt Schritt für Schritt durch jedes Bedienelement und erzeugt daraus eine Belegung.
+
+- Vorlagen mit Schrittliste liegen in `src/midi/presets/` (z. B. `numark-mixtrack-go.json`), dazu gibt es „Eigener Controller – alle Funktionen“.
+- „Als Datei exportieren“ schreibt `<vorlage>.json` mit den Feldern `name`, `controller`, `steps`, `map`, `shift`, `ledFeedback`. Diese Datei kann die Vorlage in `src/midi/presets/` 1:1 ersetzen; sie erscheint dann auch im Menü „Vorlage laden…“.
+- SHIFT-Ebene: Tasten in `shift` gelten als SHIFT, solange sie gehalten werden. Dann wird zuerst der Schlüssel `shift+note:…` gesucht, sonst gilt die normale Belegung. Kurzes Antippen einer SHIFT-Taste löst ihre eigene Belegung aus (z. B. Pad-Modus wechseln).
+- Encoder: `relative` (Werte um 1/127) und `relative64` (Werte um 63/65).
+- Ohne Controller testen (nur im Dev-Modus): in der Browser-Konsole `webdjMidi([0x90, 11, 127])`.
+

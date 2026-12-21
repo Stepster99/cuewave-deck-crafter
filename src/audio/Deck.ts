@@ -48,6 +48,8 @@ export class Deck {
   jogDelta = 0;
   /** Continuous jog value −1…1 (absolute controller axis). */
   jogV = 0;
+  /** Platter touched in vinyl mode: jog movement scrubs even while playing. */
+  scratch = false;
   /** Called when track data (title, BPM, duration) changes. */
   onChange: (() => void) | null = null;
 
@@ -251,7 +253,7 @@ export class Deck {
       const delta = this.jogDelta * 0.01 + this.jogV * 0.05;
       this.jogDelta = 0;
       if (delta) {
-        if (this.playing) {
+        if (this.playing && !this.scratch) {
           this.setRate(Math.max(0.25, this.rate + delta * 2)); // tempo bend
           clearTimeout(this.jogTimer);
           this.jogTimer = setTimeout(() => this.applyRate(), 80);

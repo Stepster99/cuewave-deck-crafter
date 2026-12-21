@@ -12,7 +12,7 @@ const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement &&
   (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) ||
     t.isContentEditable ||
-    !!t.closest('[role="listbox"],[role="combobox"],[role="alertdialog"]'));
+    !!t.closest('[role="listbox"],[role="combobox"],[role="alertdialog"],[role="dialog"]'));
 
 export function bindKeyboard() {
   addEventListener("keydown", (e) => {

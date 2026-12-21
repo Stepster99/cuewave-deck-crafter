@@ -1,4 +1,4 @@
-import { Circle, Download, Trash2, Upload } from "lucide-react";
+import { Circle, Download, Trash2, Upload, Wand2 } from "lucide-react";
 import { useRef } from "react";
 import { toggleRecording } from "@/audio/recorder";
 import { HIDDEN_CTLS, HIDDEN_LABELS } from "@/controls/defs";
@@ -7,6 +7,7 @@ import {
   applyPreset, clearMap, exportMap, importMap, selectLearn, setMidiInput, toggleLearn,
 } from "@/midi/midi";
 import { PRESETS } from "@/midi/presets";
+import { openWizard } from "@/midi/wizardRun";
 import { useStore } from "@/store";
 import { Pick } from "./Pick";
 
@@ -46,10 +47,13 @@ export function Header() {
           label="Mapping-Vorlage"
           value=""
           onChange={(v) => void applyPreset(v)}
-          options={PRESETS.map((p) => ({ value: p.id, label: p.name }))}
+          options={PRESETS.filter((p) => Object.keys(p.map).length).map((p) => ({ value: p.id, label: p.name }))}
           placeholder="Vorlage laden…"
           className="w-36"
         />
+        <button type="button" onClick={openWizard} className={btn} title="Geführte Belegung Schritt für Schritt">
+          <Wand2 className="size-3.5" /> Controller einrichten
+        </button>
         <button
           type="button"
           aria-pressed={learn}

@@ -1,28 +1,58 @@
-/** Web MIDI: inputs/outputs, hot-plug, MIDI learn, mapping storage and LED feedback. */
+/** Web MIDI: inputs/outputs, hot-plug, MIDI learn, SHIFT layer, mapping storage and LED feedback. */
 import { decks } from "@/audio/decks";
 import { actions, setCtl } from "@/controls/actions";
 import type { DeckId } from "@/controls/defs";
+import { modes } from "@/controls/modes";
 import { askConfirm, log, useStore } from "@/store";
 import { ledState } from "./leds";
 import {
-  absValue, assign, learnMode, ledMessage, parseMidi, relDelta, sanitizeMap, type MidiMap,
+  absValue, assign, learnMode, ledMessage, lookup, parseMidi, relTicks, sanitizeProfile, SHIFT,
+  type MapEntry, type MidiMsg, type Profile,
 } from "./mapping";
 import { PRESETS } from "./presets";
-import { downloadJson, loadMap, saveMap } from "./storage";
+import { downloadJson, loadProfile, saveProfile } from "./storage";
 
 let access: MIDIAccess | null = null;
-let map: MidiMap = loadMap();
+let profile: Profile = loadProfile();
+/** Unsaved setup the assistant's test mode runs with. */
+let testProfile: Profile | null = null;
 /** Last LED value sent per mapping key — only changes go out. */
 let ledCache: Record<string, boolean> = {};
+/** SHIFT buttons held right now, and whether something was pressed together with them. */
+const held = new Set<string>();
+let shiftUsed = false;
 
-const count = () => Object.keys(map).length;
+/**
+ * Hooks for the setup assistant: `tap` sees every message first and returns true to keep it
+ * away from the decks; `hit` reports which target a message triggered (test mode).
+ */
+export const midiHooks: {
+  tap: ((m: MidiMsg) => boolean) | null;
+  hit: ((m: MidiMsg, ctl: string) => void) | null;
+} = { tap: null, hit: null };
+
+const active = () => testProfile ?? profile;
+const count = () => Object.keys(profile.map).length;
 useStore.setState({ mapCount: count() });
 
-function setMap(next: MidiMap) {
-  map = next;
-  saveMap(map);
+function setProfile(next: Profile) {
+  profile = next;
+  saveProfile(profile);
   ledCache = {};
+  held.clear();
   useStore.setState({ mapCount: count() });
+}
+
+/** Makes a setup from the assistant the active mapping. */
+export function storeProfile(p: Profile, name: string) {
+  setProfile({ map: { ...p.map }, shift: [...p.shift], ledFeedback: p.ledFeedback });
+  log(`Belegung gespeichert: ${name} (${count()} Zuweisungen)`);
+}
+
+export function setTestProfile(p: Profile | null) {
+  testProfile = p;
+  ledCache = {};
+  held.clear();
 }
 
 // ---- learn ---------------------------------------------------------------
@@ -42,16 +72,14 @@ export function toggleLearn() {
 }
 
 // ---- mapping files ---------------------------------------------------------
-export const exportMap = () => downloadJson("webdj-mapping.json", map);
+export const exportMap = () => downloadJson("webdj-mapping.json", profile);
 
 export async function importMap(file: File) {
   try {
-    const raw: unknown = JSON.parse(await file.text());
-    // Accept both a bare mapping and a preset file ({ name, map }).
-    const inner = raw && typeof raw === "object" && "map" in raw ? (raw as { map: unknown }).map : raw;
-    const next = sanitizeMap(inner);
-    if (!Object.keys(next).length) throw new Error("empty");
-    setMap(next);
+    // Accepts a bare mapping as well as a preset or an export of the assistant.
+    const next = sanitizeProfile(JSON.parse(await file.text()));
+    if (!Object.keys(next.map).length) throw new Error("empty");
+    setProfile(next);
     log(`Mapping importiert (${count()} Zuweisungen)`);
   } catch {
     log("Ungültige Datei");
@@ -60,7 +88,7 @@ export async function importMap(file: File) {
 
 export async function clearMap() {
   if (!(await askConfirm("Alle MIDI-Zuweisungen löschen?", "Löschen"))) return;
-  setMap({});
+  setProfile({ map: {}, shift: [], ledFeedback: true });
   log("Mapping gelöscht");
 }
 
@@ -69,38 +97,21 @@ export async function applyPreset(id: string) {
   if (!p) return;
   if (count() && !(await askConfirm(`Vorlage „${p.name}“ laden und aktuelle Zuweisungen ersetzen?`, "Laden")))
     return;
-  setMap({ ...p.map });
+  setProfile({ map: { ...p.map }, shift: [...p.shift], ledFeedback: p.ledFeedback });
   log(`Vorlage geladen: ${p.name} (${count()} Zuweisungen)`);
 }
 
 // ---- input -----------------------------------------------------------------
-export function handleMidi(data: ArrayLike<number>) {
-  const msg = parseMidi(data);
-  if (!msg) return;
-  const { kind, ch, num, val, key } = msg;
-  const mapped = map[key];
-  log(`MIDI ${kind.toUpperCase()} ch${ch + 1} #${num} = ${Math.round(val)}${mapped ? " → " + mapped.ctl : ""}`);
-
-  const { learn, learnTarget } = useStore.getState();
-  if (learn && learnTarget) {
-    if (kind === "note" && val === 0) return; // ignore note-off while learning
-    const mode = learnMode(learnTarget, kind, val);
-    setMap(assign(map, key, learnTarget, mode));
-    useStore.setState({ learnTarget: null });
-    log(`Zugewiesen: ${key} → ${learnTarget} (${mode})`);
-    return;
-  }
-
-  if (!mapped) return;
-  const id = mapped.ctl;
+function run(entry: MapEntry, val: number) {
+  let id = entry.ctl;
   const a = actions[id];
   if (!a) return;
-  if (mapped.mode === "button") {
+  if (entry.mode === "button") {
     a(val > 0 ? 1 : 0);
     return;
   }
-  if (mapped.mode === "relative") {
-    const delta = relDelta(val);
+  if (entry.mode === "relative" || entry.mode === "relative64") {
+    const delta = relTicks(entry.mode, val);
     if (id === "lib.scroll") a(Math.sign(delta));
     else {
       const d = decks[id[0] as DeckId];
@@ -108,8 +119,65 @@ export function handleMidi(data: ArrayLike<number>) {
     }
     return;
   }
+  // FILTER/LOW: the controller's filter knob drives EQ low instead of the filter.
+  if (modes.filterLow && id.endsWith(".filter")) id = id.replace(".filter", ".lo");
   const v = absValue(id, val);
   if (v != null) setCtl(id, v);
+}
+
+export function handleMidi(data: ArrayLike<number>) {
+  const msg = parseMidi(data);
+  if (!msg) return;
+  if (midiHooks.tap?.(msg)) return;
+  const { kind, ch, num, val, key } = msg;
+  const p = active();
+  const { learn, learnTarget } = useStore.getState();
+  const learning = learn && !!learnTarget;
+
+  // SHIFT button: held = SHIFT layer; a short press alone triggers its own assignment (e.g. pad mode).
+  if (!learning && kind !== "pb" && p.shift.includes(key)) {
+    if (val > 0) {
+      held.add(key);
+      shiftUsed = false;
+      log(`MIDI ${kind.toUpperCase()} ch${ch + 1} #${num} → SHIFT`);
+      return;
+    }
+    held.delete(key);
+    const own = p.map[key];
+    if (!shiftUsed && own?.mode === "button") {
+      actions[own.ctl]?.(1);
+      actions[own.ctl]?.(0);
+      midiHooks.hit?.(msg, own.ctl);
+    }
+    return;
+  }
+  const shifted = held.size > 0;
+  if (shifted) shiftUsed = true;
+
+  const mapped = lookup(p.map, key, shifted);
+  log(
+    `MIDI ${shifted ? "SHIFT+" : ""}${kind.toUpperCase()} ch${ch + 1} #${num} = ${Math.round(val)}${mapped ? " → " + mapped.ctl : ""}`,
+  );
+
+  if (learn && learnTarget) {
+    if (kind === "note" && val === 0) return; // ignore note-off while learning
+    useStore.setState({ learnTarget: null });
+    if (learnTarget === "shift") {
+      if (kind === "pb") return;
+      setProfile({ ...profile, shift: [...profile.shift.filter((k) => k !== key), key] });
+      log(`Zugewiesen: ${key} → SHIFT`);
+      return;
+    }
+    const mode = learnMode(learnTarget, kind, val);
+    const k = shifted ? SHIFT + key : key;
+    setProfile({ ...profile, map: assign(profile.map, k, learnTarget, mode) });
+    log(`Zugewiesen: ${k} → ${learnTarget} (${mode})`);
+    return;
+  }
+
+  if (!mapped) return;
+  run(mapped, val);
+  midiHooks.hit?.(msg, mapped.ctl);
 }
 
 function bind() {
@@ -166,6 +234,37 @@ function midiOuts(): MIDIOutput[] {
   return outs.filter((o) => o.name === name || !!o.name?.includes(first));
 }
 
+function send(outs: MIDIOutput[], msg: number[]) {
+  for (const o of outs) {
+    try {
+      o.send(msg);
+    } catch {
+      /* port closed */
+    }
+  }
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Lights the LED of each given button one after the other; `onStep` reports progress. */
+export async function ledTest(keys: string[], onStep?: (done: number) => void, ms = 220) {
+  const outs = midiOuts();
+  let n = 0;
+  for (const key of keys) {
+    const on = ledMessage(key, true);
+    const off = ledMessage(key, false);
+    if (on && off) {
+      send(outs, on);
+      await wait(ms);
+      send(outs, off);
+      await wait(60);
+    }
+    onStep?.(++n);
+  }
+  ledCache = {};
+  return outs.length;
+}
+
 /** Runs every frame: on-screen buttons and controller LEDs show the same state. */
 export function updateLeds() {
   const s = ledState();
@@ -174,22 +273,17 @@ export function updateLeds() {
   for (const k in s) if (cur[k] !== s[k]) changed = true;
   if (changed) useStore.setState({ leds: s });
 
-  if (!access || !access.outputs.size) return;
+  const p = active();
+  if (!p.ledFeedback || !access || !access.outputs.size) return;
   let outs: MIDIOutput[] | null = null;
-  for (const [key, m] of Object.entries(map)) {
+  for (const [key, m] of Object.entries(p.map)) {
     if (m.mode !== "button" || !(m.ctl in s)) continue;
     const on = !!s[m.ctl];
     if (ledCache[key] === on) continue;
     ledCache[key] = on;
-    const msg = ledMessage(key, on);
+    const msg = ledMessage(key, on); // null for the SHIFT layer: one LED, one state
     if (!msg) continue;
     outs ??= midiOuts();
-    for (const o of outs) {
-      try {
-        o.send(msg);
-      } catch {
-        /* port closed */
-      }
-    }
+    send(outs, msg);
   }
 }

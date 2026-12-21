@@ -2,14 +2,29 @@
 import { clamp } from "@/audio/math";
 import { isBipolar, isBtnCtl, posToValue, RANGES } from "@/controls/defs";
 
-export type MapMode = "button" | "abs" | "relative";
+/** "relative" = two's complement ticks (1 / 127), "relative64" = ticks around 64 (65 / 63). */
+export type MapMode = "button" | "abs" | "relative" | "relative64";
 export type MidiKind = "note" | "cc" | "pb";
 export interface MapEntry {
   ctl: string;
   mode: MapMode;
 }
-/** Key = "note|cc|pb:channel:number". */
+/** Key = "note|cc|pb:channel:number"; with the prefix "shift+" it applies while SHIFT is held. */
 export type MidiMap = Record<string, MapEntry>;
+export const SHIFT = "shift+";
+
+/** A complete controller setup: assignments, the SHIFT keys and whether LEDs are driven. */
+export interface Profile {
+  map: MidiMap;
+  /** Keys of the buttons that act as SHIFT while held. */
+  shift: string[];
+  ledFeedback: boolean;
+}
+export const emptyProfile = (): Profile => ({ map: {}, shift: [], ledFeedback: true });
+
+/** While SHIFT is held the "shift+" entry wins; without one the normal entry applies. */
+export const lookup = (map: MidiMap, key: string, shift: boolean): MapEntry | undefined =>
+  (shift ? map[SHIFT + key] : undefined) ?? map[key];
 
 export interface MidiMsg {
   kind: MidiKind;
@@ -46,11 +61,9 @@ export function parseMidi(data: ArrayLike<number>): MidiMsg | null {
 /** Which mode a freshly learned control gets. */
 export function learnMode(target: string, kind: MidiKind, val: number): MapMode {
   if (isBtnCtl(target)) return "button";
-  const rel =
-    /\.jog$|^lib\.scroll$/.test(target) &&
-    kind === "cc" &&
-    (val < 10 || val > 117 || (val > 58 && val < 70));
-  return rel ? "relative" : "abs";
+  if (!/\.jog$|^lib\.scroll$/.test(target) || kind !== "cc") return "abs";
+  if (val > 58 && val < 70) return "relative64";
+  return val < 10 || val > 117 ? "relative" : "abs";
 }
 
 /** Adds an assignment; an axis target keeps only one source. */
@@ -73,6 +86,9 @@ export function absValue(id: string, val: number): number | null {
 /** Two's-complement style relative encoder value → signed ticks. */
 export const relDelta = (val: number) => (val >= 64 ? val - 128 : val);
 
+/** Signed ticks of a relative encoder in either format. */
+export const relTicks = (mode: MapMode, val: number) => (mode === "relative64" ? val - 64 : relDelta(val));
+
 /** Message that switches the LED of a mapped button on or off (same note/CC, 127/0). */
 export function ledMessage(key: string, on: boolean): number[] | null {
   const [kind, ch, num] = key.split(":");
@@ -84,10 +100,27 @@ export function sanitizeMap(raw: unknown): MidiMap {
   const out: MidiMap = {};
   if (!raw || typeof raw !== "object") return out;
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (!/^(note|cc|pb):\d+:\d+$/.test(k) || !v || typeof v !== "object") continue;
+    if (!/^(shift\+)?(note|cc|pb):\d+:\d+$/.test(k) || !v || typeof v !== "object") continue;
     const { ctl, mode } = v as { ctl?: unknown; mode?: unknown };
-    if (typeof ctl === "string" && (mode === "button" || mode === "abs" || mode === "relative"))
+    if (
+      typeof ctl === "string" &&
+      (mode === "button" || mode === "abs" || mode === "relative" || mode === "relative64")
+    )
       out[k] = { ctl, mode };
   }
   return out;
+}
+
+/** Accepts a bare mapping (old files) as well as a preset/export ({ map, shift, ledFeedback }). */
+export function sanitizeProfile(raw: unknown): Profile {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  if (!("map" in o)) return { ...emptyProfile(), map: sanitizeMap(o) };
+  const shift = o["shift"];
+  return {
+    map: sanitizeMap(o["map"]),
+    shift: Array.isArray(shift)
+      ? shift.filter((k): k is string => typeof k === "string" && /^(note|cc):\d+:\d+$/.test(k))
+      : [],
+    ledFeedback: o["ledFeedback"] !== false,
+  };
 }

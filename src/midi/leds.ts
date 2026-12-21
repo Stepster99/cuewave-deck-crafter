@@ -1,6 +1,8 @@
 /** Button/LED state derived from the decks — shown on screen and sent to the controller. */
 import { decks } from "@/audio/decks";
+import { echoOn } from "@/controls/actions";
 import { DECK_IDS, otherDeck } from "@/controls/defs";
+import { modes, PAD_LOOPS } from "@/controls/modes";
 
 export function ledState(): Record<string, boolean> {
   const s: Record<string, boolean> = {};
@@ -15,6 +17,17 @@ export function ledState(): Record<string, boolean> {
     s[`${dk}.sync`] = !!d.bpm && !!o.bpm && Math.abs(d.bpm * d.rate - o.bpm * o.rate) < 0.05;
     d.hot.forEach((h, i) => (s[`${dk}.hc${i + 1}`] = h != null));
     for (const b of [1, 4, 8]) s[`${dk}.loop${b}`] = d.loop?.beats === b;
+    const m = modes[dk];
+    s[`${dk}.echoToggle`] = echoOn(dk);
+    s[`${dk}.vinyl`] = m.vinyl;
+    s[`${dk}.padMode`] = m.padMode === "loops";
+    s[`${dk}.acapella`] = m.kill?.mode === "acapella";
+    s[`${dk}.instru`] = m.kill?.mode === "instru";
+    for (let i = 0; i < 4; i++) // pads follow the pad mode the app keeps
+      s[`${dk}.pad${i + 1}`] = !!s[`${dk}.${m.padMode === "hotcue" ? `hc${i + 1}` : PAD_LOOPS[i]}`];
   }
+  s["fadefx"] = DECK_IDS.some(echoOn);
+  s["filterlow"] = modes.filterLow;
+  s["vinyl"] = modes.A.vinyl && modes.B.vinyl;
   return s;
 }

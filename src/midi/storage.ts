@@ -1,18 +1,18 @@
-import { sanitizeMap, type MidiMap } from "./mapping";
+import { emptyProfile, sanitizeProfile, type Profile } from "./mapping";
 
 const KEY = "webdj-map";
 
-export function loadMap(): MidiMap {
+export function loadProfile(): Profile {
   try {
-    return sanitizeMap(JSON.parse(localStorage.getItem(KEY) ?? "{}"));
+    return sanitizeProfile(JSON.parse(localStorage.getItem(KEY) ?? "{}"));
   } catch {
-    return {};
+    return emptyProfile();
   }
 }
 
-export function saveMap(map: MidiMap) {
+export function saveProfile(p: Profile) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(map));
+    localStorage.setItem(KEY, JSON.stringify(p));
   } catch {
     /* storage blocked */
   }

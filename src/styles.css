@@ -160,6 +160,13 @@
   outline: 3px solid var(--hot);
 }
 
+/* Setup assistant, test mode: the control a controller movement belongs to lights up. */
+.midi-hit {
+  outline: 3px solid var(--hot);
+  outline-offset: 3px;
+  box-shadow: 0 0 18px var(--hot);
+}
+
 @layer base {
   * {
     border-color: var(--color-border);

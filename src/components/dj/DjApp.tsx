@@ -12,6 +12,7 @@ import { DeckPanel } from "./DeckPanel";
 import { Header } from "./Header";
 import { LibraryPanel } from "./LibraryPanel";
 import { Mixer } from "./Mixer";
+import { Wizard } from "./Wizard";
 
 function BrowserBanner() {
   if (hasMidi && hasSinkId) return null;
@@ -57,6 +58,7 @@ export default function DjApp() {
       </main>
       <LibraryPanel />
       <ConfirmDialog />
+      <Wizard />
     </div>
   );
 }

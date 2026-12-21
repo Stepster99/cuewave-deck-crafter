@@ -5,6 +5,12 @@ import { phaseShift, syncPitch, xfadeGains } from "@/audio/math";
 import { libLoad, libMove } from "@/library/library";
 import { useStore } from "@/store";
 import { BTN_KEYS, DECK_IDS, otherDeck, type DeckId } from "./defs";
+import { modes, PAD_LOOPS, toggleKill } from "./modes";
+
+/** Echo amount the echo buttons switch to. */
+const ECHO_ON = 0.5;
+const ctlNow = (id: string) => useStore.getState().ctl[id] ?? 0;
+export const echoOn = (dk: DeckId) => ctlNow(`${dk}.echo`) > 0.01;
 
 /** Axis actions get the value; button actions get 1 (down) or 0 (up). */
 type Action = (v: number) => void;
@@ -32,9 +38,15 @@ const axis = (dk: DeckId, k: (typeof AXES)[number]): Action => (v) => {
 
 const button = (dk: DeckId, k: (typeof BTN_KEYS)[number]): Action => (v) => {
   const d = decks[dk];
+  const m = modes[dk];
   const down = v > 0;
   if (k === "cue") {
     d.cue(down);
+    return;
+  }
+  if (k === "jogTouch") {
+    m.touch = down;
+    d.scratch = m.vinyl && down;
     return;
   }
   if (!down) return;
@@ -58,7 +70,31 @@ const button = (dk: DeckId, k: (typeof BTN_KEYS)[number]): Action => (v) => {
     case "loop8": d.setLoop(8); break;
     case "loopoff": d.loop = null; break;
     case "load": libLoad(dk); break;
-    default: d.hotcue(Number(k[2]) - 1);
+    case "echoToggle": setCtl(`${dk}.echo`, echoOn(dk) ? 0 : ECHO_ON); break;
+    case "vinyl":
+      m.vinyl = !m.vinyl;
+      d.scratch = m.vinyl && m.touch;
+      break;
+    case "padMode": m.padMode = m.padMode === "hotcue" ? "loops" : "hotcue"; break;
+    case "acapella": case "instru": {
+      const r = toggleKill(m.kill, k, { lo: ctlNow(`${dk}.lo`), mid: ctlNow(`${dk}.mid`) });
+      m.kill = r.kill;
+      setCtl(`${dk}.lo`, r.lo);
+      setCtl(`${dk}.mid`, r.mid);
+      break;
+    }
+    case "stutter": // back to the cue point and keep playing
+      d.seek(d.cuePt);
+      d.start();
+      break;
+    case "toStart": d.seek(0); break;
+    default: {
+      const n = Number(k.slice(-1)) - 1;
+      if (k.startsWith("hcdel")) d.hot[n] = null;
+      else if (k.startsWith("pad")) // pad mode kept by the app: HOT CUE or LOOPS
+        actions[`${dk}.${m.padMode === "hotcue" ? `hc${n + 1}` : (PAD_LOOPS[n] ?? "loopoff")}`]?.(1);
+      else d.hotcue(n);
+    }
   }
 };
 
@@ -70,6 +106,24 @@ export const actions: Record<string, Action> = {
   "lib.up": (d) => { if (d > 0) libMove(-1); },
   "lib.down": (d) => { if (d > 0) libMove(1); },
   "lib.scroll": (v) => libMove(v), // relative encoder
+  fadefx: (v) => { // echo on/off for both decks
+    if (v <= 0) return;
+    const on = DECK_IDS.some(echoOn);
+    for (const dk of DECK_IDS) setCtl(`${dk}.echo`, on ? 0 : ECHO_ON);
+  },
+  filterlow: (v) => { // the controller's filter knob drives EQ low instead (see midi.ts)
+    if (v <= 0) return;
+    modes.filterLow = !modes.filterLow;
+    for (const dk of DECK_IDS) setCtl(modes.filterLow ? `${dk}.filter` : `${dk}.lo`, 0);
+  },
+  vinyl: (v) => { // scratch mode for both platters
+    if (v <= 0) return;
+    const on = !(modes.A.vinyl && modes.B.vinyl);
+    for (const dk of DECK_IDS) {
+      modes[dk].vinyl = on;
+      decks[dk].scratch = on && modes[dk].touch;
+    }
+  },
 };
 for (const dk of DECK_IDS) {
   for (const k of AXES) actions[`${dk}.${k}`] = axis(dk, k);
