@@ -27,9 +27,9 @@ async function echoOut() {
   echoOutBusy = true;
   useStore.setState({ echoOut: true });
   if (!decks[into].playing) decks[into].start();
-  // Glide the crossfader over to the other deck in about 4 beats.
+  // Glide the crossfader over to the other deck in about 16 beats.
   const from = xfPos, to = into === "B" ? 1 : 0;
-  const ms = Math.min(8000, Math.max(1500, decks[out].beatLen() * 4000));
+  const ms = Math.min(15000, Math.max(4000, decks[out].beatLen() * 16000));
   const t0 = performance.now();
   const glide = setInterval(() => {
     const k = Math.min(1, (performance.now() - t0) / ms);
@@ -37,7 +37,7 @@ async function echoOut() {
     if (k >= 1) clearInterval(glide);
   }, 20);
   try {
-    await decks[out].echoOut();
+    await decks[out].echoOut(ms / 1000);
   } finally {
     echoOutBusy = false;
     useStore.setState({ echoOut: false });

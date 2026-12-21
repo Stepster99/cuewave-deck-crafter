@@ -237,16 +237,16 @@ export class Deck {
    * and only the echo tail keeps ringing until it has died away. Then the deck pauses
    * and everything is reset. Resolves when finished.
    */
-  echoOut(): Promise<void> {
+  echoOut(fade = 8): Promise<void> {
     const t = ctx.currentTime;
     const beat = this.beatLen();
     this.delay.delayTime.setValueAtTime(echoDelay(beat, this.rate), t);
-    this.fb.gain.setTargetAtTime(0.62, t, 0.01);
+    this.fb.gain.setTargetAtTime(0.7, t, 0.01); // long tail to carry the slow fade
     this.send.gain.cancelScheduledValues(t);
     this.send.gain.setTargetAtTime(0.8, t, 0.01);
     this.send.gain.setTargetAtTime(0, t + beat, 0.02);
     this.dry.gain.setTargetAtTime(0, t + beat, 0.03);
-    const tail = Math.min(10, Math.max(3, beat * 8));
+    const tail = Math.max(fade, 3);
     return new Promise((done) =>
       setTimeout(() => {
         this.stop();
