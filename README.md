@@ -40,11 +40,50 @@ npm run electron:build   # baut die App und packt sie; Ausgabe in release/
 ```
 
 - Läuft der Dev-Server auf einem anderen Port: `ELECTRON_DEV_URL=http://localhost:8081 npm run electron:dev` (Windows PowerShell: `$env:ELECTRON_DEV_URL="http://localhost:8081"; npm run electron:dev`).
-- `electron:dev` und `electron:build` laden Electron bzw. electron-builder beim ersten Aufruf per `npx`.
+- Electron, electron-builder und electron-updater sind feste Abhängigkeiten in `package.json` (genaue Versionen); `npm install` lädt sie mit.
+- `electron:build` bündelt den Hauptprozess samt electron-updater in eine Datei (`electron/bundle.cjs` → `dist/electron/main.cjs`); der Installer enthält deshalb kein `node_modules`. Ein lokaler Build veröffentlicht nichts.
 - `electron:build` bricht vor dem Packen ab, wenn `dist/client/_shell.html` oder die Assets fehlen (`electron/check-build.cjs`) – so entsteht kein leerer Installer. Der Ausgabeordner `dist/client` ist in `vite.config.ts` (`nitro.output`) festgelegt.
 - Ziele: Windows (NSIS-Installer), macOS (DMG), Linux (AppImage) – jeweils auf dem passenden Betriebssystem bauen. Die Pakete sind unsigniert.
 - MIDI (inkl. SysEx), Audio-Geräte und die Ausgangswahl sind in `electron/main.cjs` ohne Rückfrage freigegeben.
 - Bibliothek und MIDI-Zuweisungen hängen an der lokalen Adresse; der Port leitet sich aus dem Produktnamen „WebDJ Pro“ ab – den Namen daher nicht ändern.
+
+### Erstinstallation (Windows)
+
+1. Auf GitHub im Repository rechts auf **Releases** klicken und das neueste Release öffnen.
+2. Unter **Assets** die Datei `WebDJ-Pro-Setup-X.Y.Z.exe` herunterladen und starten.
+3. Der Installer ist unsigniert: Windows zeigt „Der Computer wurde durch Windows geschützt“ → **Weitere Informationen** → **Trotzdem ausführen**.
+
+Danach muss nichts mehr von Hand installiert werden – die App aktualisiert sich selbst.
+
+### Automatische Updates
+
+- Die installierte App sucht beim Start und danach alle 4 Stunden im neuesten GitHub Release nach einer neueren Version und lädt sie im Hintergrund.
+- Ist das Update geladen, fragt die App: „Update auf Version X ist bereit. Jetzt neu starten und installieren?“ – **Jetzt** startet neu, bei **Später** wird beim Beenden installiert.
+- In der Statuszeile unter der Kopfzeile stehen die Versionsnummer und der Button **Nach Updates suchen** (nur in der Desktop-App).
+- Ohne Internet oder ohne Release passiert nichts; die App läuft normal weiter. Protokoll: `%APPDATA%\WebDJ Pro\update.log`.
+- Das Repository muss **öffentlich** sein, sonst kann die App die Releases nicht lesen.
+- Die Signaturprüfung für Updates ist abgeschaltet (`win.verifyUpdateCodeSignature: false` in `electron-builder.json`), weil die Installer unsigniert sind. Geprüft wird weiterhin die Prüfsumme aus `latest.yml`.
+- macOS: Updates funktionieren dort nur mit signierter App; Linux nur als AppImage.
+
+**Bibliothek und MIDI-Zuweisungen bleiben nach einem Update erhalten.** Sie liegen nicht im Programmordner, sondern im Benutzerprofil (`%APPDATA%\WebDJ Pro`) und gehören zur lokalen Adresse `http://127.0.0.1:20551`. Der Port (20551) wird aus dem Produktnamen „WebDJ Pro“ berechnet und ist damit in jeder Version gleich; das Update ersetzt nur den Programmordner. Verloren gehen die Daten nur, wenn `productName` geändert oder der Ordner im Benutzerprofil gelöscht wird.
+
+### Neue Version veröffentlichen (ohne lokales Bauen)
+
+Die Versionsnummer steht in `package.json` (`"version"`). Den Rest erledigt GitHub (`.github/workflows/release.yml`).
+
+1. In `package.json` die Version erhöhen, z. B. von `1.0.0` auf `1.0.1` (direkt auf GitHub: Datei öffnen → Stift-Symbol → ändern → **Commit changes**).
+2. Den Build starten – eine der beiden Möglichkeiten:
+   - **Actions** → links **Release** → **Run workflow** → **Run workflow**. Das Release `v1.0.1` wird automatisch angelegt.
+   - oder **Releases** → **Draft a new release** → **Choose a tag** → `v1.0.1` eintippen → **Create new tag** → **Publish release**. Der Tag muss genau `v` + Version aus `package.json` sein, sonst bricht der Build mit einem Hinweis ab.
+3. Nach etwa 5–10 Minuten liegen im Release der Installer (`WebDJ-Pro-Setup-1.0.1.exe`), die `.blockmap` und `latest.yml`. Installierte Apps finden die Version von selbst.
+
+Hinweise:
+
+- Einmalig prüfen: **Settings → Actions → General** → Actions sind erlaubt. Ein eigenes Token ist nicht nötig, der Workflow nutzt das automatische `GITHUB_TOKEN`.
+- Eine Version kann nur einmal veröffentlicht werden; für jede Veröffentlichung die Nummer erhöhen.
+- Beim manuellen Start lässt sich „Zusätzlich macOS und Linux bauen“ ankreuzen (optional, ungetestet).
+- `repository` in `package.json` enthält einen Platzhalter (`DEIN-GITHUB-NAME`). Für den Workflow spielt er keine Rolle (dort wird das echte Repository eingesetzt); nur wer lokal mit `npm run electron:build` baut und Updates will, trägt dort sein Repository ein.
+- Der Ordner `release/` (lokale Build-Ausgabe) gehört in `.gitignore`: dort die Zeile `release` ergänzen.
 
 ## Built with
 

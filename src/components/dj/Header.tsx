@@ -9,6 +9,7 @@ import {
 import { PRESETS } from "@/midi/presets";
 import { openWizard } from "@/midi/wizardRun";
 import { useStore } from "@/store";
+import { DesktopUpdate } from "./DesktopUpdate";
 import { Pick } from "./Pick";
 
 const btn =
@@ -107,7 +108,8 @@ export function Header() {
         role="status"
         className="flex items-center justify-between gap-4 bg-chassis/60 px-3.5 py-1 font-mono text-[11px] text-muted-foreground"
       >
-        <span className="truncate">{logLine}</span>
+        <span className="mr-auto truncate">{logLine}</span>
+        <DesktopUpdate />
         <span className="shrink-0">{mapCount} MIDI-Zuweisungen</span>
       </div>
     </>

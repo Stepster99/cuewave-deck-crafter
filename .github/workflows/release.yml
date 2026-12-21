@@ -1,0 +1,108 @@
+# Baut die Desktop-App und veröffentlicht sie als GitHub Release (Installer, latest.yml, Blockmap).
+# Start: Push eines Tags vX.Y.Z oder im Actions-Tab über "Run workflow".
+# Die installierte App findet neue Versionen über dieses Release (electron-updater).
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      mac_linux:
+        description: "Zusätzlich macOS und Linux bauen (optional)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Das automatische Token des Workflows; es wird kein eigenes Token gebraucht.
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  # Unsignierte Pakete: nicht nach Zertifikaten suchen.
+  CSC_IDENTITY_AUTO_DISCOVERY: "false"
+  # Auch in ein Release hochladen, das schon länger als 2 Stunden besteht (erneuter Lauf).
+  EP_GH_IGNORE_TIME: "true"
+
+defaults:
+  run:
+    # bash auf allen Systemen: PowerShell würde Argumente wie -c.publish.owner=… zerteilen.
+    shell: bash
+
+jobs:
+  windows:
+    name: Windows (NSIS)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Version prüfen (Tag = package.json)
+        run: node electron/check-version.cjs
+
+      - name: Abhängigkeiten installieren
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: App bauen
+        run: npm run build
+
+      - name: Build prüfen
+        run: node electron/check-build.cjs
+
+      - name: Hauptprozess bündeln
+        run: node electron/bundle.cjs
+
+      - name: Installer bauen und veröffentlichen
+        run: >
+          npx electron-builder --config electron-builder.json --win nsis --x64 --publish always
+          -c.publish.provider=github
+          -c.publish.releaseType=release
+          -c.publish.owner="${GITHUB_REPOSITORY%%/*}"
+          -c.publish.repo="${GITHUB_REPOSITORY##*/}"
+
+  mac-linux:
+    name: ${{ matrix.os }} (optional)
+    if: github.event_name == 'workflow_dispatch' && inputs.mac_linux
+    needs: windows
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Abhängigkeiten installieren
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: App bauen
+        run: npm run build
+
+      - name: Build prüfen
+        run: node electron/check-build.cjs
+
+      - name: Hauptprozess bündeln
+        run: node electron/bundle.cjs
+
+      - name: Paket bauen und veröffentlichen
+        run: >
+          npx electron-builder --config electron-builder.json --publish always
+          -c.publish.provider=github
+          -c.publish.releaseType=release
+          -c.publish.owner="${GITHUB_REPOSITORY%%/*}"
+          -c.publish.repo="${GITHUB_REPOSITORY##*/}"

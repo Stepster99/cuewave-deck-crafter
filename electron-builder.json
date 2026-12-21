@@ -1,11 +1,14 @@
 {
   "appId": "app.webdj.pro",
   "productName": "WebDJ Pro",
-  "electronVersion": "45.8.2",
   "asar": false,
+  "npmRebuild": false,
   "directories": { "output": "release" },
-  "files": ["dist/client/**/*", "electron/**/*", "package.json", "!node_modules/**/*"],
-  "win": { "target": "nsis", "icon": "public/icon-512.png" },
-  "mac": { "target": "dmg", "category": "public.app-category.music", "icon": "public/icon-512.png" },
+  "files": ["dist/client/**/*", "dist/electron/**/*", "package.json", "!node_modules/**/*"],
+  "extraMetadata": { "main": "dist/electron/main.cjs" },
+  "publish": { "provider": "github", "releaseType": "release" },
+  "win": { "target": "nsis", "icon": "public/icon-512.png", "verifyUpdateCodeSignature": false },
+  "nsis": { "artifactName": "WebDJ-Pro-Setup-${version}.${ext}" },
+  "mac": { "target": ["dmg", "zip"], "category": "public.app-category.music", "icon": "public/icon-512.png" },
   "linux": { "target": "AppImage", "category": "Audio", "icon": "public/icon-512.png" }
 }

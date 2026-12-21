@@ -1,7 +1,11 @@
 {
   "name": "webdj-pro",
   "version": "1.0.0",
-  "description": "WebDJ Pro \u2013 2-Deck-DJ-Software",
+  "description": "WebDJ Pro – 2-Deck-DJ-Software",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DEIN-GITHUB-NAME/webdj-pro.git"
+  },
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -15,8 +19,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "electron:dev": "npx -y electron@45.8.2 electron/main.cjs --dev",
-    "electron:build": "vite build && node electron/check-build.cjs && npx -y electron-builder@26.18.0 --config electron-builder.json"
+    "electron:dev": "electron electron/main.cjs --dev",
+    "electron:build": "vite build && node electron/check-build.cjs && node electron/bundle.cjs && electron-builder --config electron-builder.json --publish never"
   },
   "overrides": {
     "rolldown": "1.2.1",
@@ -62,6 +66,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
+    "electron-updater": "6.8.11",
     "embla-carousel-react": "^8.6.0",
     "idb": "^8.0.4",
     "input-otp": "^1.4.2",
@@ -90,6 +95,9 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.2.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
     "eslint": "^9.32.0",
     "eslint-config-prettier": "^10.1.1",
     "eslint-plugin-prettier": "^5.2.6",

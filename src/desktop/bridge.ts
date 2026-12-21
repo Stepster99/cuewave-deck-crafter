@@ -1,0 +1,40 @@
+/**
+ * The desktop shell's bridge (electron/preload.cjs). It exists only inside the Electron app;
+ * in a browser `desktopApi()` is null and nothing desktop-related is shown.
+ */
+export type UpdateStatus = {
+  state: "idle" | "disabled" | "checking" | "downloading" | "current" | "ready" | "error";
+  version?: string;
+  percent?: number;
+};
+
+export interface DesktopApi {
+  getVersion(): Promise<string>;
+  getStatus(): Promise<UpdateStatus>;
+  checkForUpdates(): Promise<UpdateStatus>;
+  onStatus(callback: (status: UpdateStatus) => void): () => void;
+}
+
+export function desktopApi(): DesktopApi | null {
+  if (typeof window === "undefined") return null;
+  return (window as { webdjDesktop?: DesktopApi }).webdjDesktop ?? null;
+}
+
+export function updateText(status: UpdateStatus): string {
+  switch (status.state) {
+    case "checking":
+      return "Suche nach Updates…";
+    case "downloading":
+      return `Update${status.version ? ` ${status.version}` : ""} wird geladen… ${status.percent ?? 0} %`;
+    case "current":
+      return "Aktuell";
+    case "ready":
+      return `Update${status.version ? ` ${status.version}` : ""} bereit – wird beim Beenden installiert`;
+    case "error":
+      return "Update-Suche nicht möglich (offline oder noch keine Veröffentlichung)";
+    case "disabled":
+      return "Updates nur in der installierten App";
+    default:
+      return "";
+  }
+}
