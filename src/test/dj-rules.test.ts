@@ -4,6 +4,22 @@ import { cueMixGains, echoDelay, faderGain, filterSetting, phaseShift, syncPitch
 import { posToValue, valueToPos } from "@/controls/defs";
 import { absValue, assign, learnMode, ledMessage, parseMidi, relDelta } from "@/midi/mapping";
 
+describe("crossfader curves", () => {
+  it("soft keeps constant power, eases the ends and is gentler than normal near the edge", () => {
+    for (const v of [0, 0.2, 0.5, 0.8, 1]) {
+      const g = xfadeGains(v, "soft");
+      expect(g.a * g.a + g.b * g.b).toBeCloseTo(1, 6);
+    }
+    expect(xfadeGains(0.1, "soft").b).toBeLessThan(xfadeGains(0.1, "normal").b);
+    expect(xfadeGains(0.5, "soft").a).toBeCloseTo(Math.SQRT1_2, 6);
+  });
+  it("cut keeps both decks at full volume until the edge", () => {
+    expect(xfadeGains(0.5, "cut")).toEqual({ a: 1, b: 1 });
+    expect(xfadeGains(0, "cut")).toEqual({ a: 1, b: 0 });
+    expect(xfadeGains(1, "cut")).toEqual({ a: 0, b: 1 });
+  });
+});
+
 describe("mixer curves", () => {
   it("crossfader is constant power", () => {
     for (const v of [0, 0.25, 0.5, 0.75, 1]) {

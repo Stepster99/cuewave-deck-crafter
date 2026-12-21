@@ -2,11 +2,42 @@ import { useRef } from "react";
 import { decks } from "@/audio/decks";
 import { chooseHeadphoneOutput, chooseMasterOutput, unlockDevices } from "@/audio/outputs";
 import type { DeckId } from "@/controls/defs";
+import { setXfadeCurve } from "@/controls/actions";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/store";
 import { Fader, Knob } from "./Controls";
 import { Pick } from "./Pick";
 import { useFrame } from "./useFrame";
+
+const CURVES = [
+  ["soft", "Weich", "Lange, sanfte Überblendung"],
+  ["normal", "Normal", "Gleichmäßige Überblendung"],
+  ["cut", "Scratch", "Harter Schnitt am Rand, zum Scratchen"],
+] as const;
+
+function XfCurve() {
+  const cur = useStore((s) => s.xfCurve);
+  return (
+    <div className="flex flex-col gap-1" role="radiogroup" aria-label="Crossfader-Kurve">
+      {CURVES.map(([id, label, tip]) => (
+        <button
+          key={id}
+          type="button"
+          role="radio"
+          aria-checked={cur === id}
+          title={tip}
+          onClick={() => setXfadeCurve(id)}
+          className={cn(
+            "rounded border px-2 py-0.5 text-[10px] uppercase tracking-wide",
+            cur === id ? "border-primary bg-primary/20 text-primary" : "border-border text-muted-foreground",
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function Vu({ id }: { id: DeckId }) {
   const bar = useRef<HTMLDivElement>(null);
@@ -90,8 +121,9 @@ export function Mixer() {
         </div>
         <Strip id="B" />
       </div>
-      <div className="deck-a flex justify-center rounded-lg bg-chassis py-2">
+      <div className="deck-a flex items-center justify-center gap-3 rounded-lg bg-chassis py-2">
         <Fader id="xfader" label="Crossfader  A ◂ ▸ B" length={220} />
+        <XfCurve />
       </div>
     </section>
   );

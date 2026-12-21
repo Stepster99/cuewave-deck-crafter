@@ -6,11 +6,23 @@ export const fmtTime = (s: number) => {
   return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
 };
 
-/** Constant-power crossfader: v = 0 → only A, v = 1 → only B. */
-export const xfadeGains = (v: number) => ({
-  a: Math.cos((v * Math.PI) / 2),
-  b: Math.cos(((1 - v) * Math.PI) / 2),
-});
+export type XfadeCurve = "soft" | "normal" | "cut";
+
+/**
+ * Crossfader: v = 0 → only A, v = 1 → only B.
+ * soft   = constant power with eased ends: long, smooth blend (default)
+ * normal = plain constant power
+ * cut    = scratch curve: both full until close to the edge
+ */
+export const xfadeGains = (v: number, curve: XfadeCurve = "normal") => {
+  const x = clamp(v, 0, 1);
+  if (curve === "cut") {
+    const e = 0.06;
+    return { a: clamp((1 - x) / e, 0, 1), b: clamp(x / e, 0, 1) };
+  }
+  const t = curve === "soft" ? x * x * (3 - 2 * x) : x;
+  return { a: Math.cos((t * Math.PI) / 2), b: Math.sin((t * Math.PI) / 2) };
+};
 
 /** Constant-power headphone mix: v = 0 → only cue, v = 1 → only master. */
 export const cueMixGains = (v: number) => ({

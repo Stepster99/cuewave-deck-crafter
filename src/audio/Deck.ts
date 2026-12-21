@@ -63,6 +63,7 @@ export class Deck {
   private readonly mid = this.eq("peaking", 1000);
   private readonly hi = this.eq("highshelf", 4000);
   private readonly filt = ctx.createBiquadFilter();
+  private readonly send = ctx.createGain();
   private readonly delay = ctx.createDelay(2);
   private readonly fb = ctx.createGain();
   private readonly wet = ctx.createGain();
@@ -76,7 +77,8 @@ export class Deck {
     this.audio.crossOrigin = "anonymous";
     const src = ctx.createMediaElementSource(this.audio);
     this.filt.type = "allpass";
-    this.wet.gain.value = 0;
+    this.wet.gain.value = 0.8;
+    this.send.gain.value = 0;
     this.fb.gain.value = 0.45;
     this.vol.gain.value = 0.81;
     this.pflG.gain.value = 0;
@@ -84,7 +86,7 @@ export class Deck {
 
     src.connect(this.trim).connect(this.lo).connect(this.mid).connect(this.hi).connect(this.filt);
     this.filt.connect(this.vol);
-    this.filt.connect(this.delay);
+    this.filt.connect(this.send).connect(this.delay); // echo send: off → the tail rings out
     this.delay.connect(this.fb).connect(this.delay);
     this.delay.connect(this.wet).connect(this.vol);
     this.filt.connect(this.pflG).connect(cueBus); // pre-fader listen
@@ -223,7 +225,8 @@ export class Deck {
     this[band].gain.value = db;
   }
   setEcho(v: number) {
-    this.wet.gain.value = v * 0.8;
+    // Only the send is switched, smoothly; what is already in the delay keeps echoing and fades away.
+    this.send.gain.setTargetAtTime(v * 0.8, ctx.currentTime, 0.015);
     this.delay.delayTime.value = echoDelay(this.beatLen(), this.rate);
   }
   setFilter(v: number) {
@@ -235,7 +238,7 @@ export class Deck {
     }
   }
   setCrossfadeGain(g: number) {
-    this.xf.gain.value = g;
+    this.xf.gain.setTargetAtTime(g, ctx.currentTime, 0.02); // no zipper steps from 7-bit MIDI
   }
 
   /** Post-fader peak level 0…1 for the VU meter. */

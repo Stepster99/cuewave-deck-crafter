@@ -1,7 +1,7 @@
 /** Actions — screen controls, MIDI and keyboard all go through these. */
 import { decks } from "@/audio/decks";
 import { setCueMix, setHeadphoneVolume, setMasterVolume } from "@/audio/engine";
-import { phaseShift, syncPitch, xfadeGains } from "@/audio/math";
+import { phaseShift, syncPitch, xfadeGains, type XfadeCurve } from "@/audio/math";
 import { libLoad, libMove } from "@/library/library";
 import { useStore } from "@/store";
 import { BTN_KEYS, DECK_IDS, otherDeck, type DeckId } from "./defs";
@@ -15,8 +15,15 @@ export const echoOn = (dk: DeckId) => ctlNow(`${dk}.echo`) > 0.01;
 /** Axis actions get the value; button actions get 1 (down) or 0 (up). */
 type Action = (v: number) => void;
 
+let xfPos = 0.5;
+export function setXfadeCurve(c: XfadeCurve) {
+  localStorage.setItem("webdj-xfcurve", c);
+  useStore.setState({ xfCurve: c });
+  applyXfade(xfPos);
+}
 function applyXfade(v: number) {
-  const g = xfadeGains(v);
+  xfPos = v;
+  const g = xfadeGains(v, useStore.getState().xfCurve);
   decks.A.setCrossfadeGain(g.a);
   decks.B.setCrossfadeGain(g.b);
 }
