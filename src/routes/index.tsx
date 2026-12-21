@@ -1,4 +1,4 @@
-import { ClientOnly, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 
 // The DJ app talks to Web Audio, Web MIDI and IndexedDB, so it only ever loads in the browser.
@@ -31,11 +31,8 @@ function Loading() {
 }
 
 function Index() {
-  return (
-    <ClientOnly fallback={<Loading />}>
-      <Suspense fallback={<Loading />}>
-        <DjApp />
-      </Suspense>
-    </ClientOnly>
-  );
+  // Until the page is live, render only an empty boundary: that is exactly what the server page
+  // and the static shell (dist/client/_shell.html, used by the desktop app) contain here.
+  const hydrated = useHydrated();
+  return <Suspense fallback={hydrated ? <Loading /> : null}>{hydrated ? <DjApp /> : null}</Suspense>;
 }

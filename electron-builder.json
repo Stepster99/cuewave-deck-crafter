@@ -4,7 +4,7 @@
   "electronVersion": "45.8.2",
   "asar": false,
   "directories": { "output": "release" },
-  "files": ["dist/**/*", "electron/**/*", "package.json", "!node_modules/**/*"],
+  "files": ["dist/client/**/*", "electron/**/*", "package.json", "!node_modules/**/*"],
   "win": { "target": "nsis", "icon": "public/icon-512.png" },
   "mac": { "target": "dmg", "category": "public.app-category.music", "icon": "public/icon-512.png" },
   "linux": { "target": "AppImage", "category": "Audio", "icon": "public/icon-512.png" }

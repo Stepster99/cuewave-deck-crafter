@@ -15,10 +15,13 @@ export default defineConfig({
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+    // SPA mode: the build also writes a static shell (dist/client/_shell.html). The whole app
+    // renders in the browser, so the Electron shell serves dist/client and never runs dist/server.
+    spa: { enabled: true },
   },
   vite: {
-    // No `base: "./"` here: with a relative base the assets of this server-rendered build stop
-    // loading. The Electron shell serves the build over http://127.0.0.1 instead (electron/main.cjs).
+    // No `base: "./"` here: the shell uses absolute asset URLs, and the Electron shell serves
+    // dist/client over http://127.0.0.1 (electron/main.cjs), so they resolve on every route.
     plugins: [
       // Offline support. The worker is registered only by src/pwa/register.ts.
       VitePWA({
