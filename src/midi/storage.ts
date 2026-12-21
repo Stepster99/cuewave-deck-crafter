@@ -12,6 +12,13 @@ function migrate(p: Profile): Profile {
     const e = p.map[key];
     if (isGo && e && e.ctl === ctl && e.mode === "abs14" && e.invert === undefined) e.invert = true;
   }
+  // 1.0.3: In the first assistant run SHIFT+CUE on Deck B was saved as "shift+note:1:5" and
+  // SHIFT+PLAY as note:1:5. The GO sends SHIFT+PLAY = note 4 and SHIFT+CUE = note 5 (like Deck A).
+  if (isGo && p.map["shift+note:1:5"]?.ctl === "B.toStart" && p.map["note:1:5"]?.ctl === "B.stutter") {
+    delete p.map["shift+note:1:5"];
+    p.map["note:1:5"] = { ctl: "B.toStart", mode: "button" };
+    p.map["note:1:4"] ??= { ctl: "B.stutter", mode: "button" };
+  }
   return p;
 }
 

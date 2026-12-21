@@ -156,26 +156,17 @@ describe("setup assistant: findings of the first hardware run", () => {
     expect(step("hpvol").skipHint).toBeTruthy();
   });
 
-  it("\"only missing elements\" visits exactly the steps the preset leaves open", () => {
+  it("\"only missing elements\": the complete preset leaves nothing open", () => {
     const st = start();
-    const keys = ["hcdel1", "hcdel2", "hcdel3", "hcdel4", "stutter", "keylock", "toStart"];
-    expect(st.todo).toEqual([
-      ...keys.map((k) => `shift.A.${k}`), ...keys.map((k) => `shift.B.${k}`),
-    ]);
+    expect(st.todo).toEqual([]);
     expect(st.results["master"]).toEqual({ status: "skipped" });
     expect(st.results["A.hc1"]).toMatchObject({ status: "done", key: "note:4:20" });
     expect(st.results["A.loop4"]).toEqual({ status: "done", note: "shared" });
     expect(st.results["B.shift"]).toMatchObject({ key: "note:5:0" });
-    // pitch faders: 14-bit pairs CC 9/41 on channels 1 and 2, read from the hardware status line
     expect(st.results["A.pitch"]).toMatchObject({ status: "done", key: "cc:0:9" });
-    expect(st.results["B.pitch"]).toMatchObject({ status: "done", key: "cc:1:9" });
-    // walks only through the open steps and then reaches the end
-    const seen: string[] = [];
-    for (let i = seek(st, STEPS, -1, 1); i < STEPS.length; i = seek(st, STEPS, i, 1)) seen.push(STEPS[i]?.id ?? "");
-    expect(seen).toEqual(st.todo);
-    const firstOpen = STEPS.findIndex((s) => s.id === "shift.A.hcdel1");
-    expect(seek(st, STEPS, firstOpen, -1)).toBe(firstOpen); // nothing before the first open step
-    expect(summary(st, STEPS).filter((r) => r.status === "open").length).toBe(14);
+    expect(st.results["shift.B.toStart"]).toMatchObject({ status: "done", key: "note:1:5" });
+    expect(seek(st, STEPS, -1, 1)).toBe(STEPS.length); // straight to the end
+    expect(summary(st, STEPS).filter((r) => r.status === "open").length).toBe(0);
   });
 
   it("SHIFT steps: the SHIFT note that arrives first is never the candidate", () => {
@@ -313,5 +304,21 @@ describe("Mixtrack GO pitch faders", () => {
     expect(map["cc:1:9"]).toEqual({ ctl: "B.pitch", mode: "abs14", invert: true });
     // fader at the top (controller value 0) must give the same as 127 without invert
     expect(absValue("A.pitch", 127 - 0)).toBe(absValue("A.pitch", 127));
+  });
+});
+
+describe("Mixtrack GO preset 1.0.3", () => {
+  it("has every SHIFT function, Deck B like Deck A (PLAY 4, CUE 5)", async () => {
+    const { sanitizeMap } = await import("@/midi/mapping");
+    const preset = (await import("@/midi/presets/numark-mixtrack-go.json")).default as { map: Record<string, unknown> };
+    const map = sanitizeMap(preset.map);
+    for (const [ch, d] of [["0", "A"], ["1", "B"]]) {
+      expect(map[`note:${ch}:3`]?.ctl).toBe(`${d}.keylock`);
+      expect(map[`note:${ch}:4`]?.ctl).toBe(`${d}.stutter`);
+      expect(map[`note:${ch}:5`]?.ctl).toBe(`${d}.toStart`);
+    }
+    for (const [ch, d] of [["4", "A"], ["5", "B"]])
+      for (const n of [1, 2, 3, 4]) expect(map[`note:${ch}:${27 + n}`]?.ctl).toBe(`${d}.hcdel${n}`);
+    expect(Object.keys(map).some((k) => k.startsWith("shift+"))).toBe(false);
   });
 });

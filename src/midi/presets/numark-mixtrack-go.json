@@ -124,7 +124,21 @@
   "note:15:70": {"ctl": "fadefx", "mode": "button"},
   "cc:15:8": {"ctl": "xfader", "mode": "abs"},
   "note:0:32": {"ctl": "filterlow", "mode": "button"},
-  "note:1:32": {"ctl": "vinyl", "mode": "button"}
+  "note:1:32": {"ctl": "vinyl", "mode": "button"},
+  "note:4:28": {"ctl": "A.hcdel1", "mode": "button"},
+  "note:4:29": {"ctl": "A.hcdel2", "mode": "button"},
+  "note:4:30": {"ctl": "A.hcdel3", "mode": "button"},
+  "note:4:31": {"ctl": "A.hcdel4", "mode": "button"},
+  "note:0:4": {"ctl": "A.stutter", "mode": "button"},
+  "note:0:3": {"ctl": "A.keylock", "mode": "button"},
+  "note:0:5": {"ctl": "A.toStart", "mode": "button"},
+  "note:5:28": {"ctl": "B.hcdel1", "mode": "button"},
+  "note:5:29": {"ctl": "B.hcdel2", "mode": "button"},
+  "note:5:30": {"ctl": "B.hcdel3", "mode": "button"},
+  "note:5:31": {"ctl": "B.hcdel4", "mode": "button"},
+  "note:1:5": {"ctl": "B.toStart", "mode": "button"},
+  "note:1:3": {"ctl": "B.keylock", "mode": "button"},
+  "note:1:4": {"ctl": "B.stutter", "mode": "button"}
  },
  "shift": ["note:4:0", "note:5:0"],
  "ledFeedback": true
