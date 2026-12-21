@@ -75,6 +75,17 @@ jobs:
             echo "Tag $TAG angelegt."
           fi
 
+      # Release vorab anlegen: electron-builder lädt mehrere Dateien parallel hoch und legt sonst
+      # bei fehlendem Release zwei Releases mit demselben Tag an (Installer und Blockmap getrennt).
+      - name: Release anlegen, falls es fehlt
+        run: |
+          TAG="v$(node -p "require('./package.json').version")"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG existiert bereits."
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "${TAG#v}" --notes "WebDJ Pro ${TAG#v}" --verify-tag
+          fi
+
       - name: Installer bauen und veröffentlichen
         run: >
           npx electron-builder --config electron-builder.json --win nsis --x64 --publish always
