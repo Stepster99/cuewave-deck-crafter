@@ -41,6 +41,7 @@ npm run electron:build   # baut die App und packt sie; Ausgabe in release/
 
 - Läuft der Dev-Server auf einem anderen Port: `ELECTRON_DEV_URL=http://localhost:8081 npm run electron:dev` (Windows PowerShell: `$env:ELECTRON_DEV_URL="http://localhost:8081"; npm run electron:dev`).
 - `electron:dev` und `electron:build` laden Electron bzw. electron-builder beim ersten Aufruf per `npx`.
+- `electron:build` bricht vor dem Packen ab, wenn `dist/client/_shell.html` oder die Assets fehlen (`electron/check-build.cjs`) – so entsteht kein leerer Installer. Der Ausgabeordner `dist/client` ist in `vite.config.ts` (`nitro.output`) festgelegt.
 - Ziele: Windows (NSIS-Installer), macOS (DMG), Linux (AppImage) – jeweils auf dem passenden Betriebssystem bauen. Die Pakete sind unsigniert.
 - MIDI (inkl. SysEx), Audio-Geräte und die Ausgangswahl sind in `electron/main.cjs` ohne Rückfrage freigegeben.
 - Bibliothek und MIDI-Zuweisungen hängen an der lokalen Adresse; der Port leitet sich aus dem Produktnamen „WebDJ Pro“ ab – den Namen daher nicht ändern.

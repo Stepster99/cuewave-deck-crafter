@@ -19,6 +19,12 @@ export default defineConfig({
     // renders in the browser, so the Electron shell serves dist/client and never runs dist/server.
     spa: { enabled: true },
   },
+  // Pin the output layout. Outside Lovable, Nitro would otherwise write the client build to
+  // .output/public (only the PWA plugin wrote to dist/client, leaving it without the app).
+  // Lovable's own build uses this same layout, so dist/client is the client build everywhere.
+  nitro: {
+    output: { dir: "dist", serverDir: "{{ output.dir }}/server", publicDir: "{{ output.dir }}/client" },
+  },
   vite: {
     // No `base: "./"` here: the shell uses absolute asset URLs, and the Electron shell serves
     // dist/client over http://127.0.0.1 (electron/main.cjs), so they resolve on every route.

@@ -16,7 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "electron:dev": "npx -y electron@45.8.2 electron/main.cjs --dev",
-    "electron:build": "vite build && npx -y electron-builder@26.18.0 --config electron-builder.json"
+    "electron:build": "vite build && node electron/check-build.cjs && npx -y electron-builder@26.18.0 --config electron-builder.json"
   },
   "overrides": {
     "rolldown": "1.2.1",

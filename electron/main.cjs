@@ -64,7 +64,10 @@ app.on("window-all-closed", () => app.quit());
 app.whenReady().then(() => {
   if (DEV) return createWindow();
   if (!fs.existsSync(CLIENT) || !findShell(CLIENT)) {
-    dialog.showErrorBox(app.getName(), "Build nicht gefunden. Bitte zuerst „npm run build“ ausführen.");
+    dialog.showErrorBox(
+      app.getName(),
+      `Build nicht gefunden.\n\nGesucht: ${path.join(CLIENT, "_shell.html")}\n\nBitte „npm run electron:build“ erneut ausführen.`,
+    );
     return app.quit();
   }
   const server = createStaticServer(CLIENT, HOST);
