@@ -1,5 +1,10 @@
 # Welcome to your Lovable project
 
+> **Arbeitszweig:** Die Desktop-App wird auf dem Zweig `desktop` weiterentwickelt und von dort veröffentlicht
+> (Actions → Release → „Run workflow“ mit Branch `desktop`). `main` ist mit Lovable verbunden und bleibt
+> vorerst auf dem Stand von Version 1.0.3.
+
+
 This project was built with [Lovable](https://lovable.dev).
 
 ## Build with Lovable
