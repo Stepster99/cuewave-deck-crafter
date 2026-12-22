@@ -267,7 +267,9 @@ export async function saveCues(dk: DeckId) {
 /** Tracks from older versions lack beat grid / zoom waveform: work them out once, in the background. */
 async function upgradeTrack(dk: DeckId, t: Track) {
   try {
-    const a = await analyzeBuffer(await ctx.decodeAudioData(await (await trackBlob(t)).arrayBuffer()));
+    const d0 = decks[dk];
+    const buf = d0.trackId === t.id && d0.decoded ? await d0.decoded : await ctx.decodeAudioData(await (await trackBlob(t)).arrayBuffer());
+    const a = await analyzeBuffer(buf);
     const cur = useStore.getState().tracks.find((x) => x.id === t.id) ?? t;
     const u = { ...cur, grid: cur.grid ?? a.grid, detail: a.detail };
     await updateTrack(u);

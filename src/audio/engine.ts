@@ -14,7 +14,38 @@ const AC: typeof AudioContext =
   window.AudioContext ??
   (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
 
-export const ctx: SinkContext = new AC({ latencyHint: "interactive" });
+export type BufferSize = "interactive" | "balanced" | "playback";
+const savedBuffer = (): BufferSize => {
+  const v = typeof localStorage !== "undefined" ? localStorage.getItem("webdj-buffer") : null;
+  return v === "interactive" || v === "playback" ? v : "balanced";
+};
+/**
+ * Audio buffer size. "interactive" (smallest) drops out on many Windows sound cards and
+ * USB/wireless devices; "balanced" is the safe default, "playback" the most robust.
+ */
+export const bufferSize: BufferSize = savedBuffer();
+export function setBufferSize(v: BufferSize) {
+  localStorage.setItem("webdj-buffer", v);
+  location.reload(); // the audio context can only be created with a buffer size
+}
+
+export const ctx: SinkContext = new AC({ latencyHint: bufferSize });
+
+/** Latency in ms and – where the browser reports it – how often the sound card ran dry. */
+export function audioStats() {
+  const c = ctx as SinkContext & {
+    outputLatency?: number;
+    playbackStats?: { underrunEvents?: number; fallbackFramesEvents?: number };
+    playoutStats?: { fallbackFramesEvents?: number; underrunEvents?: number };
+  };
+  const st = c.playbackStats ?? c.playoutStats;
+  const drops = st ? (st.underrunEvents ?? st.fallbackFramesEvents ?? null) : null;
+  return {
+    latency: Math.round(((ctx.baseLatency || 0) + (c.outputLatency || 0)) * 1000),
+    drops,
+    rate: ctx.sampleRate,
+  };
+}
 
 export const master = ctx.createGain();
 master.gain.value = 0.8;

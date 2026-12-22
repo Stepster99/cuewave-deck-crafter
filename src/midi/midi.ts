@@ -3,7 +3,7 @@ import { decks } from "@/audio/decks";
 import { actions, setCtl } from "@/controls/actions";
 import type { DeckId } from "@/controls/defs";
 import { modes } from "@/controls/modes";
-import { askConfirm, log, useStore } from "@/store";
+import { askConfirm, log, logSoon, useStore } from "@/store";
 import { ledState } from "./leds";
 import {
   absValue, assign, learnMode, ledMessage, lookup, msbKeyOf, parseMidi, relTicks, sanitizeProfile, SHIFT, value14,
@@ -171,7 +171,7 @@ export function handleMidi(data: ArrayLike<number>) {
     mapped = pair;
     value = value14(parts14, msb ?? key, msb ? "lsb" : "msb", val);
   }
-  log(
+  logSoon(
     `MIDI ${shifted ? "SHIFT+" : ""}${kind.toUpperCase()} ch${ch + 1} #${num} = ${Math.round(val)}${mapped ? " → " + mapped.ctl : ""}`,
   );
 

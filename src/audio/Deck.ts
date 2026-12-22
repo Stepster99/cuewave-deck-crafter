@@ -84,6 +84,8 @@ export class Deck {
   private bOff0 = 0;
   private curRate = 1;
   private loadSeq = 0;
+  /** The decoded track of the current load (shared with the library's background analysis). */
+  decoded: Promise<AudioBuffer> | null = null;
   private handing = false;
   private readonly lo = this.eq("lowshelf", 250);
   private readonly mid = this.eq("peaking", 1000);
@@ -138,9 +140,8 @@ export class Deck {
     this.stop();
     this.buf = null;
     const seq = ++this.loadSeq;
-    void t.blob
-      .arrayBuffer()
-      .then((a) => ctx.decodeAudioData(a))
+    this.decoded = t.blob.arrayBuffer().then((a) => ctx.decodeAudioData(a));
+    this.decoded
       .then((b) => {
         if (seq === this.loadSeq) this.buf = b;
       })

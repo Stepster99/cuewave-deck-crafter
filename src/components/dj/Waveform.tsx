@@ -20,6 +20,30 @@ export function Waveform({ id }: { id: DeckId }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const dk = decks[id];
 
+  // The waveform itself is drawn once per track into two cached layers (colour / played);
+  // every frame only copies them and draws the markers.
+  const cache = useRef<{ peaks: Float32Array; col: HTMLCanvasElement; played: HTMLCanvasElement } | null>(null);
+  const layers = (p: Float32Array, W: number, H: number) => {
+    if (cache.current?.peaks === p) return cache.current;
+    const paint = (color: string) => {
+      const c = document.createElement("canvas");
+      c.width = W;
+      c.height = H;
+      const g = c.getContext("2d");
+      if (g) {
+        g.fillStyle = color;
+        const bw = Math.ceil(W / p.length);
+        for (let i = 0; i < p.length; i++) {
+          const h = (p[i] ?? 0) * H * 0.95;
+          g.fillRect((i * W) / p.length, (H - h) / 2, bw, h);
+        }
+      }
+      return c;
+    };
+    cache.current = { peaks: p, col: paint(COL[id]), played: paint(COL.played) };
+    return cache.current;
+  };
+
   useFrame(() => {
     const cv = ref.current;
     const g = cv?.getContext("2d");
@@ -31,12 +55,10 @@ export function Waveform({ id }: { id: DeckId }) {
     const p = dk.peaks;
     if (!p || !dk.duration) return;
     const pos = dk.pos() / dk.duration;
-    const bw = Math.ceil(W / p.length);
-    for (let i = 0; i < p.length; i++) {
-      g.fillStyle = i / p.length < pos ? COL.played : COL[id];
-      const h = (p[i] ?? 0) * H * 0.95;
-      g.fillRect((i * W) / p.length, (H - h) / 2, bw, h);
-    }
+    const l = layers(p, W, H);
+    g.drawImage(l.col, 0, 0);
+    const px = Math.round(pos * W);
+    if (px > 0) g.drawImage(l.played, 0, 0, px, H, 0, 0, px, H);
     const x = (t: number) => (t / dk.duration) * W;
     if (dk.loop) {
       g.fillStyle = COL.loop;

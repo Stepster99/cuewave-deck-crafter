@@ -4,6 +4,7 @@ import { revealLastRecording, setRecFormat, toggleRecording } from "@/audio/reco
 import { recTime } from "@/audio/wav";
 import { desktopApi } from "@/desktop/bridge";
 import { chooseHeadphoneOutput, chooseMasterOutput, unlockDevices } from "@/audio/outputs";
+import { audioStats, bufferSize, setBufferSize, type BufferSize } from "@/audio/engine";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { setQuantize } from "@/controls/actions";
 import { HIDDEN_CTLS, HIDDEN_LABELS } from "@/controls/defs";
@@ -151,6 +152,19 @@ export function Header() {
               options={[{ value: "off", label: "– aus –" }, ...devs]}
             />
           </Label>
+          <Label text="Audio-Puffer (bei Aussetzern größer stellen)">
+            <Pick
+              label="Audio-Puffer"
+              value={bufferSize}
+              onChange={(v) => setBufferSize(v as BufferSize)}
+              options={[
+                { value: "interactive", label: "Klein – schnellste Reaktion" },
+                { value: "balanced", label: "Mittel – empfohlen" },
+                { value: "playback", label: "Groß – am stabilsten" },
+              ]}
+            />
+          </Label>
+          <AudioStats />
         </PopoverContent>
       </Popover>
 
@@ -194,6 +208,26 @@ export function Header() {
         </button>
       )}
     </header>
+  );
+}
+
+/** Live latency and dropout counter, to find out why playback stutters. */
+function AudioStats() {
+  const [st, setSt] = useState(audioStats);
+  useEffect(() => {
+    const t = setInterval(() => setSt(audioStats()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <p className="font-mono text-[10px] leading-relaxed text-muted-foreground">
+      Verzögerung {st.latency} ms · {st.rate / 1000} kHz
+      {st.drops !== null && (
+        <>
+          {" · "}
+          <span className={st.drops ? "text-rec" : "text-vu-green"}>Aussetzer: {st.drops}</span>
+        </>
+      )}
+    </p>
   );
 }
 

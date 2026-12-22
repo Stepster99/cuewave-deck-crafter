@@ -88,7 +88,26 @@ export const useStore = create<UiState>(() => ({
   confirm: null,
 }));
 
-export const log = (text: string) => useStore.setState({ log: text });
+export const log = (text: string) => {
+  pendingLog = null;
+  useStore.setState({ log: text });
+};
+
+/** For streams of messages (jog, faders): shows the latest line at most 10× a second. */
+let pendingLog: string | null = null;
+let logTimer: ReturnType<typeof setTimeout> | undefined;
+export const logSoon = (text: string) => {
+  const idle = pendingLog === null && logTimer === undefined;
+  pendingLog = text;
+  if (idle) {
+    useStore.setState({ log: text });
+    pendingLog = null;
+  }
+  logTimer ??= setTimeout(() => {
+    logTimer = undefined;
+    if (pendingLog !== null) log(pendingLog);
+  }, 100);
+};
 
 /** In-app replacement for window.confirm. */
 export const askConfirm = (text: string, action = "OK") =>
