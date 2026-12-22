@@ -9,6 +9,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useStore } from "@/store";
 import { DeckPanel } from "./DeckPanel";
+import { useFitScreen } from "./fit";
 import { Header } from "./Header";
 import { LibraryPanel } from "./LibraryPanel";
 import { Mixer } from "./Mixer";
@@ -45,18 +46,24 @@ function ConfirmDialog() {
 
 export default function DjApp() {
   const learn = useStore((s) => s.learn);
+  const fit = useFitScreen();
   useEffect(initApp, []);
 
   return (
-    <div className={cn("min-h-screen min-w-[1240px] bg-background text-foreground", learn && "learn-mode")}>
+    <div
+      style={fit}
+      className={cn("flex flex-col overflow-hidden bg-background text-foreground", learn && "learn-mode")}
+    >
       <BrowserBanner />
       <Header />
-      <main className="grid grid-cols-[minmax(0,1fr)_340px_minmax(0,1fr)] gap-2.5 p-2.5">
-        <DeckPanel id="A" />
-        <Mixer />
-        <DeckPanel id="B" />
+      <main className="flex min-h-0 flex-1 flex-col gap-2 p-2">
+        <div className="grid h-[54%] min-h-[370px] shrink-0 grid-cols-[minmax(0,1fr)_300px_minmax(0,1fr)] gap-2">
+          <DeckPanel id="A" />
+          <Mixer />
+          <DeckPanel id="B" />
+        </div>
+        <LibraryPanel />
       </main>
-      <LibraryPanel />
       <ConfirmDialog />
       <Wizard />
     </div>

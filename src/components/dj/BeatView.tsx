@@ -86,13 +86,13 @@ export function BeatView({ id }: { id: DeckId }) {
   });
 
   return (
-    <div className="relative">
+    <div className="relative min-h-0 flex-1">
       <canvas
         ref={ref}
         width={1200}
-        height={90}
+        height={160}
         aria-label={`Zoom-Wellenform mit Beats Deck ${id}`}
-        className="block h-14 w-full rounded-md bg-well shadow-[inset_0_0_0_1px_oklch(1_0_0/6%)]"
+        className="block h-full w-full rounded-md bg-well shadow-[inset_0_0_0_1px_oklch(1_0_0/6%)]"
       />
       <span
         ref={sync}

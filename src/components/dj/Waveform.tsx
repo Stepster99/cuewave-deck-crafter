@@ -15,7 +15,7 @@ const COL = {
   pos: "#ffffff",
 };
 
-/** Whole-track waveform with position, cue (orange), hot cues (yellow) and loop. Click = jump. */
+/** Whole-track overview waveform with position, cue (orange), hot cues (yellow) and loop. Click = jump. */
 export function Waveform({ id }: { id: DeckId }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const dk = decks[id];
@@ -54,9 +54,9 @@ export function Waveform({ id }: { id: DeckId }) {
     <canvas
       ref={ref}
       width={1200}
-      height={200}
+      height={64}
       aria-label={`Wellenform Deck ${id}`}
-      className="block min-h-0 w-full flex-1 basis-[104px] cursor-pointer rounded-md bg-well shadow-[inset_0_0_0_1px_oklch(1_0_0/6%)]"
+      className="block h-8 w-full shrink-0 cursor-pointer rounded-md bg-well shadow-[inset_0_0_0_1px_oklch(1_0_0/6%)]"
       onClick={(e) => {
         if (!dk.duration) return;
         const r = e.currentTarget.getBoundingClientRect();

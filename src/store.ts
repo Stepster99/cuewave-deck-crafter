@@ -30,6 +30,12 @@ export interface UiState {
   search: string;
   sort: LibSort;
   sel: number;
+  /** Library folder shown on the right (null = all tracks). */
+  folder: string | null;
+  /** Folders opened in the folder tree. */
+  openFolders: string[];
+  /** Running import: done / total files. */
+  importing: { done: number; total: number } | null;
   recording: boolean;
   recFormat: "wav" | "mp3";
   xfCurve: "soft" | "normal" | "cut";
@@ -58,6 +64,9 @@ export const useStore = create<UiState>(() => ({
   midiInputs: [],
   midiIn: "*",
   tracks: [],
+  folder: null,
+  openFolders: [],
+  importing: null,
   libReady: false,
   busy: 0,
   search: "",

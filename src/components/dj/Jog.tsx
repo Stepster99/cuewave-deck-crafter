@@ -52,7 +52,7 @@ export function Jog({ id }: { id: DeckId }) {
       data-sel={selected}
       aria-label={`Jog Deck ${id}`}
       title="Drehen: Scrub (pausiert) / Tempo-Bend (spielend)"
-      className="relative size-[168px] shrink-0 cursor-grab touch-none rounded-full border border-border bg-chassis p-2 shadow-key active:cursor-grabbing"
+      className="relative size-[128px] shrink-0 cursor-grab touch-none rounded-full border border-border bg-chassis p-2 shadow-key active:cursor-grabbing"
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
@@ -62,7 +62,7 @@ export function Jog({ id }: { id: DeckId }) {
         ref={platter}
         className="relative size-full rounded-full border border-border bg-[repeating-radial-gradient(circle,var(--secondary)_0_2px,var(--well)_2px_5px)]"
       >
-        <div className="absolute left-1/2 top-1 h-7 w-1 -translate-x-1/2 rounded-full bg-deck shadow-[0_0_8px_var(--deck)]" />
+        <div className="absolute left-1/2 top-1 h-5 w-1 -translate-x-1/2 rounded-full bg-deck shadow-[0_0_8px_var(--deck)]" />
       </div>
       <div className="pointer-events-none absolute inset-[36%] flex items-center justify-center rounded-full border border-border bg-card text-lg font-bold text-deck">
         {id}

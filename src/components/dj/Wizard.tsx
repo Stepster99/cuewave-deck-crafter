@@ -12,7 +12,11 @@ import {
   runLedTest, saveWizard, skip, startTest, startWizard, stopTest, TEMPLATES, toLed, toSummary, useWizard,
 } from "@/midi/wizardRun";
 import { useStore } from "@/store";
+import { useFitScreen } from "./fit";
 import { Pick } from "./Pick";
+
+/** The wizard is laid out for this size and scaled to the window. */
+const WIZ_BASE = { w: 1200, h: 760 };
 
 const btn =
   "flex h-11 items-center justify-center gap-2 rounded-md border border-border bg-secondary px-4 text-sm font-semibold shadow-key transition-colors hover:border-primary disabled:opacity-40";
@@ -110,7 +114,7 @@ function Setup() {
   const missing = missingState(tpl)?.todo?.length ?? null;
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 py-10">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 py-5">
       <p className="text-lg text-muted-foreground">
         Der Assistent geht mit dir jedes Bedienelement deines Controllers einzeln durch. Du drückst oder
         bewegst es – die App merkt sich, was es tun soll.
@@ -210,7 +214,7 @@ function Steps() {
   const moving = step.kind === "axis" || step.kind === "encoder";
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 py-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 py-4">
       <div>
         <div className="flex items-baseline justify-between text-base">
           <span className="font-semibold">
@@ -334,7 +338,7 @@ function LedTest() {
   const total = ledKeys(st.map).length;
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 py-10">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 py-5">
       <h3 className="text-4xl font-bold">LED-Test</h3>
       <p className="text-lg text-muted-foreground">
         Die App lässt jetzt alle {total} belegten Tasten nacheinander kurz aufleuchten. Schau dabei auf den Controller.
@@ -520,15 +524,23 @@ function TestBar() {
 export function Wizard() {
   const open = useWizard((s) => s.open);
   const stage = useWizard((s) => s.stage);
-  const tpl = useWizard((s) => s.tpl);
   if (open && stage === "test") return <TestBar />;
+  return <WizardDialog />;
+}
+
+function WizardDialog() {
+  const open = useWizard((s) => s.open);
+  const stage = useWizard((s) => s.stage);
+  const tpl = useWizard((s) => s.tpl);
+  const fit = useFitScreen(WIZ_BASE);
 
   return (
     <D.Root open={open} onOpenChange={(o) => !o && closeWizard()}>
       <D.Portal>
         <D.Content
           aria-describedby={undefined}
-          className="fixed inset-0 z-50 flex min-w-[1100px] flex-col bg-background text-foreground select-text focus:outline-hidden"
+          style={fit}
+          className="fixed left-0 top-0 z-50 flex flex-col bg-background text-foreground select-text focus:outline-hidden"
         >
           <header className="flex items-center gap-4 border-b border-border/60 bg-chassis px-6 py-3">
             <D.Title className="text-xl font-bold tracking-wide">Controller einrichten</D.Title>

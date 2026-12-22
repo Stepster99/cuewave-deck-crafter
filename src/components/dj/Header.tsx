@@ -1,8 +1,10 @@
-import { Circle, Download, Trash2, Upload, Wand2 } from "lucide-react";
+import { ChevronDown, Circle, Download, FolderOpen, Gamepad2, Speaker, Trash2, Upload, Wand2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { revealLastRecording, setRecFormat, toggleRecording } from "@/audio/recorder";
 import { recTime } from "@/audio/wav";
 import { desktopApi } from "@/desktop/bridge";
+import { chooseHeadphoneOutput, chooseMasterOutput, unlockDevices } from "@/audio/outputs";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { setQuantize } from "@/controls/actions";
 import { HIDDEN_CTLS, HIDDEN_LABELS } from "@/controls/defs";
 import { cn } from "@/lib/utils";
@@ -36,120 +38,170 @@ export function Header() {
     return () => clearInterval(t);
   }, [recStart]);
   const logLine = useStore((s) => s.log);
+  const outputs = useStore((s) => s.outputs);
+  const outMaster = useStore((s) => s.outMaster);
+  const outHp = useStore((s) => s.outHp);
+  const devs = outputs.map((o) => ({ value: o.id, label: o.label }));
   const file = useRef<HTMLInputElement>(null);
   const hidden = (HIDDEN_CTLS as readonly string[]).includes(learnTarget ?? "") ? (learnTarget ?? "") : "";
 
   return (
-    <>
-      <header className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-chassis px-3.5 py-2">
-        <h1 className="mr-auto flex items-center gap-2 text-base font-bold tracking-[0.25em]">
-          <span className="flex gap-0.5">
-            <span className="size-2.5 rounded-full bg-deck-a" />
-            <span className="size-2.5 rounded-full bg-deck-b" />
-          </span>
-          WEBDJ PRO
-        </h1>
+    <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border/60 bg-chassis px-3">
+      <h1 className="flex shrink-0 items-center gap-2 text-sm font-bold tracking-[0.25em]">
+        <span className="flex gap-0.5">
+          <span className="size-2.5 rounded-full bg-deck-a" />
+          <span className="size-2.5 rounded-full bg-deck-b" />
+        </span>
+        WEBDJ PRO
+      </h1>
 
-        <Pick
-          label="MIDI-Eingang"
-          value={midiIn}
-          onChange={setMidiInput}
-          options={[{ value: "*", label: "Alle MIDI-Eingänge" }, ...inputs.map((i) => ({ value: i.id, label: i.label }))]}
-          className="w-44"
-        />
-        <Pick
-          label="Mapping-Vorlage"
-          value=""
-          onChange={(v) => void applyPreset(v)}
-          options={PRESETS.filter((p) => Object.keys(p.map).length).map((p) => ({ value: p.id, label: p.name }))}
-          placeholder="Vorlage laden…"
-          className="w-36"
-        />
-        <button type="button" onClick={openWizard} className={btn} title="Geführte Belegung Schritt für Schritt">
-          <Wand2 className="size-3.5" /> Controller einrichten
-        </button>
-        <button
-          type="button"
-          aria-pressed={learn}
-          onClick={toggleLearn}
-          className={cn(btn, learn && "border-deck-b bg-deck-b text-primary-foreground")}
-        >
-          MIDI LEARN
-        </button>
-        {learn && (
-          <Pick
-            label="Ziel ohne Bildschirm-Element"
-            value={hidden}
-            onChange={selectLearn}
-            options={HIDDEN_CTLS.map((c) => ({ value: c, label: HIDDEN_LABELS[c] ?? c }))}
-            placeholder="Weitere Ziele…"
-            className="w-48 border-deck-b"
-          />
-        )}
-        <button type="button" onClick={exportMap} className={btn} title="Mapping als JSON exportieren">
-          <Download className="size-3.5" /> Export
-        </button>
-        <button type="button" onClick={() => file.current?.click()} className={btn} title="Mapping aus JSON importieren">
-          <Upload className="size-3.5" /> Import
-        </button>
-        <button type="button" onClick={() => void clearMap()} className={btn} title="Alle Zuweisungen löschen">
-          <Trash2 className="size-3.5" /> Mapping löschen
-        </button>
-        <input
-          ref={file}
-          type="file"
-          accept=".json,application/json"
-          hidden
-          aria-label="Mapping-Datei importieren"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void importMap(f);
-            e.target.value = "";
-          }}
-        />
-        <button
-          type="button"
-          aria-pressed={quantize}
-          onClick={() => setQuantize(!quantize)}
-          className={cn(btn, quantize && "border-primary bg-primary/20 text-primary")}
-          title="Quantize: Cue, Hot Cues und Loops rasten auf den nächsten Schlag ein"
-        >
-          Q
-        </button>
-        <select
-          aria-label="Aufnahmeformat"
-          title="Aufnahmeformat"
-          value={recFormat}
-          disabled={recording}
-          onChange={(e) => setRecFormat(e.target.value === "mp3" ? "mp3" : "wav")}
-          className={cn(btn, "pr-1")}
-        >
-          <option value="wav">WAV</option>
-          <option value="mp3">MP3</option>
-        </select>
-        <button
-          type="button"
-          aria-pressed={recording}
-          onClick={toggleRecording}
-          className={cn(btn, recording && "border-rec bg-rec text-foreground")}
-        >
-          <Circle className={cn("size-3 fill-rec text-rec", recording && "animate-pulse fill-foreground text-foreground")} />
-          {recording && recStart ? recTime(Date.now() - recStart) : "REC"}
-        </button>
-        {!recording && lastRecording && desktopApi()?.recReveal && (
-          <button type="button" onClick={revealLastRecording} className={btn} title={lastRecording}>
-            Aufnahme zeigen
+      <Popover>
+        <PopoverTrigger className={btn}>
+          <Gamepad2 className="size-3.5" /> Controller <span className="font-mono text-muted-foreground">{mapCount}</span>
+          <ChevronDown className="size-3" />
+        </PopoverTrigger>
+        <PopoverContent align="start" className="flex w-64 flex-col gap-2 p-3">
+          <Label text="MIDI-Eingang">
+            <Pick
+              label="MIDI-Eingang"
+              value={midiIn}
+              onChange={setMidiInput}
+              options={[{ value: "*", label: "Alle MIDI-Eingänge" }, ...inputs.map((i) => ({ value: i.id, label: i.label }))]}
+            />
+          </Label>
+          <Label text="Vorlage">
+            <Pick
+              label="Vorlage laden"
+              value=""
+              onChange={(v) => void applyPreset(v)}
+              options={PRESETS.filter((p) => Object.keys(p.map).length).map((p) => ({ value: p.id, label: p.name }))}
+              placeholder="Vorlage laden…"
+            />
+          </Label>
+          <button type="button" onClick={openWizard} className={btn}>
+            <Wand2 className="size-3.5" /> Controller einrichten
           </button>
-        )}
-      </header>
-      <div
-        role="status"
-        className="flex items-center justify-between gap-4 bg-chassis/60 px-3.5 py-1 font-mono text-[11px] text-muted-foreground"
+          <div className="grid grid-cols-3 gap-1.5">
+            <button type="button" onClick={exportMap} className={cn(btn, "justify-center px-1")} title="Mapping als JSON exportieren">
+              <Download className="size-3.5" /> Export
+            </button>
+            <button type="button" onClick={() => file.current?.click()} className={cn(btn, "justify-center px-1")} title="Mapping aus JSON importieren">
+              <Upload className="size-3.5" /> Import
+            </button>
+            <button type="button" onClick={() => void clearMap()} className={cn(btn, "justify-center px-1")} title="Alle Zuweisungen löschen">
+              <Trash2 className="size-3.5" /> Löschen
+            </button>
+          </div>
+          <input
+            ref={file}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            aria-label="Mapping-Datei importieren"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void importMap(f);
+              e.target.value = "";
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+
+      <button
+        type="button"
+        aria-pressed={learn}
+        onClick={toggleLearn}
+        className={cn(btn, learn && "border-deck-b bg-deck-b text-primary-foreground")}
       >
-        <span className="mr-auto truncate">{logLine}</span>
-        <DesktopUpdate />
-        <span className="shrink-0">{mapCount} MIDI-Zuweisungen</span>
-      </div>
-    </>
+        MIDI LEARN
+      </button>
+      {learn && (
+        <Pick
+          label="Ziel ohne Bildschirm-Element"
+          value={hidden}
+          onChange={selectLearn}
+          options={HIDDEN_CTLS.map((c) => ({ value: c, label: HIDDEN_LABELS[c] ?? c }))}
+          placeholder="Weitere Ziele…"
+          className="w-44 border-deck-b"
+        />
+      )}
+
+      <Popover>
+        <PopoverTrigger className={btn}>
+          <Speaker className="size-3.5" /> Audio <ChevronDown className="size-3" />
+        </PopoverTrigger>
+        <PopoverContent align="start" className="flex w-64 flex-col gap-2 p-3">
+          <button type="button" onClick={() => void unlockDevices()} className={btn}>
+            Audio-Geräte freigeben
+          </button>
+          <Label text="Master-Ausgang">
+            <Pick
+              label="Master-Ausgang"
+              value={outMaster}
+              onChange={(v) => void chooseMasterOutput(v)}
+              options={devs}
+              placeholder="Standard"
+            />
+          </Label>
+          <Label text="Kopfhörer-Ausgang">
+            <Pick
+              label="Kopfhörer-Ausgang"
+              value={outHp}
+              onChange={(v) => void chooseHeadphoneOutput(v)}
+              options={[{ value: "off", label: "– aus –" }, ...devs]}
+            />
+          </Label>
+        </PopoverContent>
+      </Popover>
+
+      <span role="status" className="mx-2 min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground" title={logLine}>
+        {logLine}
+      </span>
+      <DesktopUpdate />
+
+      <button
+        type="button"
+        aria-pressed={quantize}
+        onClick={() => setQuantize(!quantize)}
+        className={cn(btn, quantize && "border-primary bg-primary/20 text-primary")}
+        title="Quantize: Cue, Hot Cues und Loops rasten auf den nächsten Schlag ein"
+      >
+        Q
+      </button>
+      <select
+        aria-label="Aufnahmeformat"
+        title="Aufnahmeformat"
+        value={recFormat}
+        disabled={recording}
+        onChange={(e) => setRecFormat(e.target.value === "mp3" ? "mp3" : "wav")}
+        className={cn(btn, "pr-1")}
+      >
+        <option value="wav">WAV</option>
+        <option value="mp3">MP3</option>
+      </select>
+      <button
+        type="button"
+        aria-pressed={recording}
+        onClick={toggleRecording}
+        className={cn(btn, "min-w-[76px] justify-center", recording && "border-rec bg-rec text-foreground")}
+      >
+        <Circle className={cn("size-3 fill-rec text-rec", recording && "animate-pulse fill-foreground text-foreground")} />
+        {recording && recStart ? recTime(Date.now() - recStart) : "REC"}
+      </button>
+      {!recording && lastRecording && desktopApi()?.recReveal && (
+        <button type="button" onClick={revealLastRecording} className={btn} title={`Aufnahme zeigen: ${lastRecording}`}>
+          <FolderOpen className="size-3.5" />
+        </button>
+      )}
+    </header>
+  );
+}
+
+function Label({ text, children }: { text: string; children: React.ReactNode }) {
+  return (
+    <label className="flex flex-col gap-0.5 text-[9px] font-medium uppercase tracking-wider text-muted-foreground">
+      {text}
+      {children}
+    </label>
   );
 }

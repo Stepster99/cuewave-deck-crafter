@@ -16,6 +16,10 @@ export interface Track {
   hot?: (number | null)[];
   duration: number;
   added: number;
+  /** Folder path inside the library, e.g. "House/Deep" ("" or missing = no folder). */
+  folder?: string;
+  /** Original file size, to skip duplicates when a folder is imported again. */
+  size?: number;
 }
 
 interface WebDjDb extends DBSchema {
