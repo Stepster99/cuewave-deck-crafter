@@ -4,7 +4,7 @@ import { ctx } from "@/audio/engine";
 import { clamp } from "@/audio/math";
 import type { DeckId } from "@/controls/defs";
 import { askConfirm, log, useStore, type LibSort } from "@/store";
-import { addTrack, allTracks, deleteTrack, type Track } from "./db";
+import { addTrack, allTracks, deleteTrack, putTrack, type Track } from "./db";
 
 export function visibleTracks(tracks: Track[], search: string, sort: LibSort): Track[] {
   const q = search.toLowerCase();
@@ -37,6 +37,7 @@ export async function addFile(file: File): Promise<Track> {
       name: file.name.replace(/\.[^.]+$/, ""),
       blob: file,
       bpm: a.bpm,
+      grid: a.grid,
       peaks: a.peaks,
       duration: a.duration,
       added: Date.now(),
@@ -72,6 +73,20 @@ export async function loadToDeck(dk: DeckId, t: Track) {
   if (d.playing && !(await askConfirm(`Deck ${dk} spielt gerade. Trotzdem laden?`, "Laden"))) return;
   d.loadTrack(t);
   log(`Deck ${dk}: ${t.name}`);
+  if (t.grid === undefined) void addGrid(dk, t);
+}
+
+/** Tracks from before 1.0.8 have no beat grid yet: work it out once, in the background. */
+async function addGrid(dk: DeckId, t: Track) {
+  try {
+    const a = await analyzeBuffer(await ctx.decodeAudioData(await t.blob.arrayBuffer()));
+    const u = { ...t, grid: a.grid };
+    await putTrack(u);
+    if (decks[dk].title === t.name) decks[dk].grid = a.grid;
+    useStore.setState((s) => ({ tracks: s.tracks.map((x) => (x.id === t.id ? u : x)) }));
+  } catch {
+    /* keep grid 0: SYNC then matches tempo, phase as before */
+  }
 }
 
 /** Add a file to the library and put it straight on a deck (drag & drop / file picker). */

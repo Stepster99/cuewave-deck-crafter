@@ -52,9 +52,10 @@ export const syncPitch = (ownBpm: number, targetEffectiveBpm: number) =>
   clamp((targetEffectiveBpm / ownBpm - 1) * 100, -8, 8);
 
 /** Seconds to shift a deck so its beat phase matches the other deck's. */
-export function phaseShift(ownPos: number, ownBeat: number, otherPos: number, otherBeat: number) {
-  const phO = (otherPos % otherBeat) / otherBeat;
-  const phD = (ownPos % ownBeat) / ownBeat;
+export function phaseShift(ownPos: number, ownBeat: number, otherPos: number, otherBeat: number, ownGrid = 0, otherGrid = 0) {
+  const ph = (p: number, b: number) => ((((p % b) + b) % b) / b);
+  const phO = ph(otherPos - otherGrid, otherBeat);
+  const phD = ph(ownPos - ownGrid, ownBeat);
   let df = phO - phD;
   if (df > 0.5) df -= 1;
   if (df < -0.5) df += 1;

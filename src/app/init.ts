@@ -1,7 +1,7 @@
 /** One-time start-up of everything that lives outside React. */
 import { decks } from "@/audio/decks";
 import { resume } from "@/audio/engine";
-import { listOutputs } from "@/audio/outputs";
+import { listOutputs, restoreOutputs } from "@/audio/outputs";
 import { DECK_IDS } from "@/controls/defs";
 import { refreshLibrary } from "@/library/library";
 import { handleMidi, initMidi } from "@/midi/midi";
@@ -28,6 +28,7 @@ export function initApp() {
   bindKeyboard();
   document.addEventListener("pointerdown", resume, { once: true });
   navigator.mediaDevices?.addEventListener?.("devicechange", () => void listOutputs());
+  void restoreOutputs();
   refreshLibrary().catch(() => log("Bibliothek nicht verfügbar (IndexedDB blockiert)"));
   void initMidi();
   void registerPwa();

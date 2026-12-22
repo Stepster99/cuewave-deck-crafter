@@ -29,12 +29,32 @@ export async function unlockDevices() {
   log(`Ausgabegeräte geladen (${useStore.getState().outputs.length})`);
 }
 
+const SAVED = "webdj-outputs";
+const saved = (): { master?: string; hp?: string } => {
+  try {
+    return JSON.parse(localStorage.getItem(SAVED) ?? "{}");
+  } catch {
+    return {};
+  }
+};
+const save = (k: "master" | "hp", id: string) => localStorage.setItem(SAVED, JSON.stringify({ ...saved(), [k]: id }));
+
+/** At start-up: switch back to the sound cards chosen last time, if they are connected. */
+export async function restoreOutputs() {
+  await listOutputs();
+  const s = saved();
+  const has = (id?: string) => !!id && useStore.getState().outputs.some((o) => o.id === id);
+  if (has(s.master)) await chooseMasterOutput(s.master!);
+  if (has(s.hp)) await chooseHeadphoneOutput(s.hp!);
+}
+
 const labelOf = (id: string) => useStore.getState().outputs.find((o) => o.id === id)?.label ?? id;
 
 export async function chooseMasterOutput(id: string) {
   try {
     await setMasterSink(id);
     useStore.setState({ outMaster: id });
+    save("master", id);
     log("Master → " + labelOf(id));
   } catch (err) {
     log("Master-Ausgang: " + (err instanceof Error ? err.message : String(err)));
@@ -46,11 +66,13 @@ export async function chooseHeadphoneOutput(id: string) {
     if (id === "off") {
       await setHeadphoneSink(null);
       useStore.setState({ outHp: "off" });
+      save("hp", "off");
       log("Kopfhörer-Ausgang aus");
       return;
     }
     await setHeadphoneSink(id);
     useStore.setState({ outHp: id });
+    save("hp", id);
     log(
       id === useStore.getState().outMaster
         ? "Hinweis: Kopfhörer und Master nutzen dasselbe Gerät"

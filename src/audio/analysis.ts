@@ -54,6 +54,35 @@ export function detectBPM(d: Float32Array, sampleRate: number, duration: number)
   return Math.round(bestBpm * 10) / 10;
 }
 
+/**
+ * Where the first beat sits (seconds, 0 … one beat): folds the onset envelope onto the beat
+ * period and takes the strongest phase. Lets SYNC line up the beats, not just the tempo.
+ */
+export function detectBeatOffset(d: Float32Array, sampleRate: number, duration: number, bpm: number): number {
+  if (!bpm) return 0;
+  const hop = 128;
+  const start = Math.floor(Math.min(30, duration / 4) * sampleRate);
+  const end = Math.min(d.length, start + 30 * sampleRate);
+  const period = (60 / bpm) * sampleRate; // in samples
+  const bins = Math.max(1, Math.round(period / hop));
+  const fold: number[] = new Array<number>(bins).fill(0);
+  let prev = 0;
+  for (let i = start; i + hop < end; i += hop) {
+    let e = 0;
+    for (let j = 0; j < hop; j++) {
+      const s = d[i + j] ?? 0;
+      e += s * s;
+    }
+    const on = Math.max(0, e - prev);
+    prev = e;
+    const b = Math.floor(((i % period) / period) * bins) % bins;
+    fold[b] = (fold[b] ?? 0) + on;
+  }
+  let best = 0;
+  for (let b = 1; b < bins; b++) if ((fold[b] ?? 0) > (fold[best] ?? 0)) best = b;
+  return ((best + 0.5) * hop) / sampleRate;
+}
+
 export interface AnalysisRequest {
   id: number;
   data: Float32Array;
@@ -63,6 +92,7 @@ export interface AnalysisRequest {
 export interface AnalysisResult {
   id: number;
   bpm: number;
+  grid: number;
   peaks: Float32Array;
 }
 
@@ -94,11 +124,13 @@ export async function analyzeBuffer(buf: AudioBuffer) {
       const req: AnalysisRequest = { id, data, sampleRate, duration };
       w.postMessage(req, [data.buffer]);
     });
-    return { bpm: res.bpm, peaks: res.peaks, duration };
+    return { bpm: res.bpm, grid: res.grid, peaks: res.peaks, duration };
   } catch {
     // Worker unavailable: analyse on the main thread instead.
     worker = null;
     const copy = buf.getChannelData(0);
-    return { bpm: detectBPM(copy, sampleRate, duration), peaks: computePeaks(copy), duration };
+    const bpm = detectBPM(copy, sampleRate, duration);
+    const grid = detectBeatOffset(copy, sampleRate, duration, bpm);
+    return { bpm, grid, peaks: computePeaks(copy), duration };
   }
 }

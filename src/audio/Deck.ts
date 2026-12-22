@@ -13,6 +13,7 @@ export interface DeckTrack {
   name: string;
   blob: Blob;
   bpm: number;
+  grid?: number;
   peaks: Float32Array;
   duration: number;
 }
@@ -35,6 +36,8 @@ export class Deck {
   rate = 1;
   pitchPct = 0;
   bpm = 0;
+  /** Seconds to the first beat. */
+  grid = 0;
   cuePt = 0;
   hot: (number | null)[] = [null, null, null, null];
   loop: DeckLoop | null = null;
@@ -116,6 +119,7 @@ export class Deck {
     this.hot = [null, null, null, null];
     this.loop = null;
     this.bpm = t.bpm;
+    this.grid = t.grid ?? 0;
     this.peaks = t.peaks;
     this.duration = t.duration;
     this.title = t.name;
@@ -150,6 +154,7 @@ export class Deck {
   applyRate() {
     this.rate = 1 + this.pitchPct / 100;
     this.setRate(this.rate);
+    this.delay.delayTime.setTargetAtTime(echoDelay(this.beatLen(), this.rate), ctx.currentTime, 0.05);
   }
   setPitch(pct: number) {
     this.pitchPct = pct;
@@ -221,10 +226,10 @@ export class Deck {
     this.vol.gain.setTargetAtTime(faderGain(v), ctx.currentTime, 0.01);
   }
   setGain(v: number) {
-    this.trim.gain.value = v;
+    this.trim.gain.setTargetAtTime(v, ctx.currentTime, 0.01);
   }
   setEq(band: "hi" | "mid" | "lo", db: number) {
-    this[band].gain.value = db;
+    this[band].gain.setTargetAtTime(db, ctx.currentTime, 0.01);
   }
   setEcho(v: number) {
     this.echoLevel = v;
@@ -260,10 +265,18 @@ export class Deck {
   }
   setFilter(v: number) {
     const f = filterSetting(v);
+    const wasOff = this.filt.type !== f.type;
     this.filt.type = f.type;
     if (f.type !== "allpass") {
-      this.filt.frequency.value = f.frequency;
-      this.filt.Q.value = f.q;
+      const now = ctx.currentTime;
+      // Jumping in from "off" starts at the target; moving inside the range glides.
+      if (wasOff) {
+        this.filt.frequency.setValueAtTime(f.frequency, now);
+        this.filt.Q.setValueAtTime(f.q, now);
+      } else {
+        this.filt.frequency.setTargetAtTime(f.frequency, now, 0.015);
+        this.filt.Q.setTargetAtTime(f.q, now, 0.015);
+      }
     }
   }
   setCrossfadeGain(g: number) {

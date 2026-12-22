@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computePeaks, detectBPM } from "@/audio/analysis";
+import { computePeaks, detectBeatOffset, detectBPM } from "@/audio/analysis";
 import { cueMixGains, echoOutDeck, echoDelay, faderGain, filterSetting, phaseShift, syncPitch, xfadeGains } from "@/audio/math";
 import { posToValue, valueToPos } from "@/controls/defs";
 import { absValue, assign, learnMode, ledMessage, parseMidi, relDelta } from "@/midi/mapping";
@@ -74,6 +74,11 @@ describe("sync", () => {
     expect(phaseShift(1.0, 0.5, 2.1, 0.5)).toBeCloseTo(0.1, 6);
     expect(phaseShift(1.0, 0.5, 2.4, 0.5)).toBeCloseTo(-0.1, 6);
   });
+  it("uses each track's beat grid", () => {
+    // other deck's first beat at 0.2 s, so at 2.2 s it is exactly on a beat; own deck is on a beat at 1.0
+    expect(phaseShift(1.0, 0.5, 2.2, 0.5, 0, 0.2)).toBeCloseTo(0, 6);
+    expect(phaseShift(1.1, 0.5, 2.2, 0.5, 0, 0.2)).toBeCloseTo(-0.1, 6);
+  });
 });
 
 describe("analysis", () => {
@@ -96,6 +101,15 @@ describe("analysis", () => {
     const bpm = detectBPM(clickTrack(75, 100), sr, 100);
     expect(bpm).toBeGreaterThanOrEqual(85);
     expect(bpm).toBeLessThanOrEqual(175);
+  });
+  it("finds where the first beat sits (beat grid)", () => {
+    const shifted = (off: number) => {
+      const src = clickTrack(128, 100);
+      const d = new Float32Array(src.length);
+      d.set(src.subarray(0, src.length - Math.round(off * sr)), Math.round(off * sr));
+      return d;
+    };
+    for (const off of [0.1, 0.3]) expect(Math.abs(detectBeatOffset(shifted(off), sr, 100, 128) - off)).toBeLessThan(0.015);
   });
   it("computes 1200 waveform peaks", () => {
     const p = computePeaks(clickTrack(120, 30));

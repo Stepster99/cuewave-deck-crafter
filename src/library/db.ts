@@ -6,6 +6,8 @@ export interface Track {
   name: string;
   blob: Blob;
   bpm: number;
+  /** Seconds to the first beat (beat grid); missing in tracks added before 1.0.8. */
+  grid?: number;
   peaks: Float32Array;
   duration: number;
   added: number;
@@ -30,5 +32,7 @@ export async function addTrack(t: Omit<Track, "id">): Promise<Track> {
   const id = await (await db()).add("tracks", t as Track);
   return { ...t, id };
 }
+
+export const putTrack = async (t: Track) => (await db()).put("tracks", t);
 
 export const deleteTrack = async (id: number) => (await db()).delete("tracks", id);

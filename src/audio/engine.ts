@@ -47,15 +47,15 @@ export const hasSinkId = typeof ctx.setSinkId === "function";
 export const hasMidi = "requestMIDIAccess" in navigator;
 
 export const setMasterVolume = (v: number) => {
-  master.gain.value = v;
+  master.gain.setTargetAtTime(v, ctx.currentTime, 0.01);
 };
 export const setHeadphoneVolume = (v: number) => {
-  hpVol.gain.value = v;
+  hpVol.gain.setTargetAtTime(v, ctx.currentTime, 0.01);
 };
 export const setCueMix = (v: number) => {
   const g = cueMixGains(v);
-  hpCue.gain.value = g.cue;
-  hpMst.gain.value = g.master;
+  hpCue.gain.setTargetAtTime(g.cue, ctx.currentTime, 0.01);
+  hpMst.gain.setTargetAtTime(g.master, ctx.currentTime, 0.01);
 };
 
 export async function setMasterSink(id: string) {

@@ -17,6 +17,8 @@ type Action = (v: number) => void;
 
 let xfPos = 0.5;
 let echoOutBusy = false;
+let glide: ReturnType<typeof setInterval> | undefined;
+let gliding = false;
 export const echoOutRunning = () => echoOutBusy;
 
 async function echoOut() {
@@ -31,9 +33,12 @@ async function echoOut() {
   const from = xfPos, to = into === "B" ? 1 : 0;
   const ms = Math.min(15000, Math.max(4000, decks[out].beatLen() * 16000));
   const t0 = performance.now();
-  const glide = setInterval(() => {
+  clearInterval(glide);
+  glide = setInterval(() => {
     const k = Math.min(1, (performance.now() - t0) / ms);
+    gliding = true;
     setCtl("xfader", from + (to - from) * k);
+    gliding = false;
     if (k >= 1) clearInterval(glide);
   }, 20);
   try {
@@ -91,7 +96,7 @@ const button = (dk: DeckId, k: (typeof BTN_KEYS)[number]): Action => (v) => {
       if (!d.bpm || !o.bpm) return;
       setCtl(`${dk}.pitch`, syncPitch(d.bpm, o.bpm * o.rate)); // tempo
       if (o.playing && d.playing) // beat phase
-        d.seek(d.pos() + phaseShift(d.pos(), d.beatLen(), o.pos(), o.beatLen()));
+        d.seek(d.pos() + phaseShift(d.pos(), d.beatLen(), o.pos(), o.beatLen(), d.grid, o.grid));
       break;
     }
     case "keylock": d.setKeylock(!d.keylock); break;
@@ -133,7 +138,10 @@ const button = (dk: DeckId, k: (typeof BTN_KEYS)[number]): Action => (v) => {
 };
 
 export const actions: Record<string, Action> = {
-  xfader: applyXfade,
+  xfader: (v) => {
+    if (!gliding) clearInterval(glide); // you took over the crossfader
+    applyXfade(v);
+  },
   master: setMasterVolume,
   hpvol: setHeadphoneVolume,
   cuemix: setCueMix,
