@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { computePeaks, detectBeatOffset, detectBPM } from "@/audio/analysis";
-import { cueMixGains, echoOutDeck, echoDelay, faderGain, filterSetting, phaseShift, syncPitch, xfadeGains } from "@/audio/math";
+import { beatOffset, cueMixGains, echoOutDeck, snapToBeat, echoDelay, faderGain, filterSetting, phaseShift, syncPitch, xfadeGains } from "@/audio/math";
 import { posToValue, valueToPos } from "@/controls/defs";
 import { absValue, assign, learnMode, ledMessage, parseMidi, relDelta } from "@/midi/mapping";
+
+describe("quantize and beat display", () => {
+  it("snaps to the nearest beat of the grid", () => {
+    expect(snapToBeat(1.12, 0.5, 0.1)).toBeCloseTo(1.1, 6);
+    expect(snapToBeat(1.4, 0.5, 0.1)).toBeCloseTo(1.6, 6);
+    expect(snapToBeat(0.01, 0.5, 0.1)).toBeCloseTo(0.1, 6);
+    expect(snapToBeat(1.23, 0)).toBe(1.23);
+  });
+  it("says how far ahead or behind the beats are", () => {
+    expect(beatOffset(1.0, 0.5, 0, 2.0, 0.5, 0)).toBeCloseTo(0, 6);
+    expect(beatOffset(1.03, 0.5, 0, 2.0, 0.5, 0)).toBeCloseTo(0.03, 6);
+    expect(beatOffset(0.98, 0.5, 0, 2.0, 0.5, 0)).toBeCloseTo(-0.02, 6);
+  });
+});
 
 describe("crossfader curves", () => {
   it("soft keeps constant power, eases the ends and is gentler than normal near the edge", () => {

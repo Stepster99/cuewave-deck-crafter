@@ -1,4 +1,5 @@
 /** Actions — screen controls, MIDI and keyboard all go through these. */
+import { Deck } from "@/audio/Deck";
 import { decks } from "@/audio/decks";
 import { setCueMix, setHeadphoneVolume, setMasterVolume } from "@/audio/engine";
 import { echoOutDeck, phaseShift, syncPitch, xfadeGains, type XfadeCurve } from "@/audio/math";
@@ -47,6 +48,11 @@ async function echoOut() {
     echoOutBusy = false;
     useStore.setState({ echoOut: false });
   }
+}
+export function setQuantize(on: boolean) {
+  Deck.quantize = on;
+  localStorage.setItem("webdj-quantize", on ? "on" : "off");
+  useStore.setState({ quantize: on });
 }
 export function setXfadeCurve(c: XfadeCurve) {
   localStorage.setItem("webdj-xfcurve", c);
@@ -129,7 +135,10 @@ const button = (dk: DeckId, k: (typeof BTN_KEYS)[number]): Action => (v) => {
     case "toStart": d.seek(0); break;
     default: {
       const n = Number(k.slice(-1)) - 1;
-      if (k.startsWith("hcdel")) d.hot[n] = null;
+      if (k.startsWith("hcdel")) {
+        d.hot[n] = null;
+        d.onCues?.();
+      }
       else if (k.startsWith("pad")) // pad mode kept by the app: HOT CUE or LOOPS
         actions[`${dk}.${m.padMode === "hotcue" ? `hc${n + 1}` : (PAD_LOOPS[n] ?? "loopoff")}`]?.(1);
       else d.hotcue(n);
@@ -180,3 +189,4 @@ export function setCtl(id: string, v: number) {
 export const press = (id: string, down: boolean) => actions[id]?.(down ? 1 : 0);
 
 applyXfade(0.5);
+Deck.quantize = useStore.getState().quantize;

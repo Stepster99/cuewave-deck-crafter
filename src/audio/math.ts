@@ -70,3 +70,11 @@ export function echoOutDeck(playing: { A: boolean; B: boolean }, xf: number): "A
   return null;
 }
 
+
+/** Nearest beat to t (seconds) on a grid that starts at `grid`. */
+export const snapToBeat = (t: number, beat: number, grid = 0) =>
+  beat > 0 ? Math.max(0, grid + Math.round((t - grid) / beat) * beat) : t;
+
+/** How far deck 1's beat is ahead (+) or behind (−) deck 2's, in seconds of deck 1. */
+export const beatOffset = (pos1: number, beat1: number, grid1: number, pos2: number, beat2: number, grid2: number) =>
+  -phaseShift(pos1, beat1, pos2, beat2, grid1, grid2);

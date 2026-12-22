@@ -38,6 +38,7 @@ export async function addFile(file: File): Promise<Track> {
       blob: file,
       bpm: a.bpm,
       grid: a.grid,
+      detail: a.detail,
       peaks: a.peaks,
       duration: a.duration,
       added: Date.now(),
@@ -73,17 +74,33 @@ export async function loadToDeck(dk: DeckId, t: Track) {
   if (d.playing && !(await askConfirm(`Deck ${dk} spielt gerade. Trotzdem laden?`, "Laden"))) return;
   d.loadTrack(t);
   log(`Deck ${dk}: ${t.name}`);
-  if (t.grid === undefined) void addGrid(dk, t);
+  if (t.grid === undefined || !t.detail) void upgradeTrack(dk, t);
 }
 
-/** Tracks from before 1.0.8 have no beat grid yet: work it out once, in the background. */
-async function addGrid(dk: DeckId, t: Track) {
+const updateTrack = async (u: Track) => {
+  await putTrack(u);
+  useStore.setState((s) => ({ tracks: s.tracks.map((x) => (x.id === u.id ? u : x)) }));
+};
+
+/** Save the deck's cue point and hot cues with its track. */
+export async function saveCues(dk: DeckId) {
+  const d = decks[dk];
+  const t = useStore.getState().tracks.find((x) => x.id === d.trackId);
+  if (t) await updateTrack({ ...t, cue: d.cuePt, hot: [...d.hot] });
+}
+
+/** Tracks from older versions lack beat grid / zoom waveform: work them out once, in the background. */
+async function upgradeTrack(dk: DeckId, t: Track) {
   try {
     const a = await analyzeBuffer(await ctx.decodeAudioData(await t.blob.arrayBuffer()));
-    const u = { ...t, grid: a.grid };
-    await putTrack(u);
-    if (decks[dk].title === t.name) decks[dk].grid = a.grid;
-    useStore.setState((s) => ({ tracks: s.tracks.map((x) => (x.id === t.id ? u : x)) }));
+    const cur = useStore.getState().tracks.find((x) => x.id === t.id) ?? t;
+    const u = { ...cur, grid: cur.grid ?? a.grid, detail: a.detail };
+    await updateTrack(u);
+    const d = decks[dk];
+    if (d.trackId === t.id) {
+      d.grid = u.grid;
+      d.detail = a.detail;
+    }
   } catch {
     /* keep grid 0: SYNC then matches tempo, phase as before */
   }

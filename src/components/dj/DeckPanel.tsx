@@ -9,6 +9,7 @@ import { useStore } from "@/store";
 import { Fader, Pad } from "./Controls";
 import { Jog } from "./Jog";
 import { setText, useFrame } from "./useFrame";
+import { BeatView } from "./BeatView";
 import { Waveform } from "./Waveform";
 
 function Readout({ label, children }: { label: string; children: React.ReactNode }) {
@@ -87,6 +88,7 @@ export function DeckPanel({ id }: { id: DeckId }) {
         />
       </header>
 
+      <BeatView id={id} />
       <Waveform id={id} />
 
       <div className="flex gap-2">

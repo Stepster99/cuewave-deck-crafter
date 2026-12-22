@@ -4,6 +4,9 @@
  * main thread because decodeAudioData is not available in workers.
  */
 export const PEAK_COUNT = 1200;
+/** Peaks per second for the zoomed, scrolling waveform. */
+export const DETAIL_RATE = 100;
+export const detailCount = (duration: number) => Math.max(1, Math.round(duration * DETAIL_RATE));
 
 export function computePeaks(d: Float32Array, n = PEAK_COUNT): Float32Array {
   const step = Math.floor(d.length / n);
@@ -94,6 +97,7 @@ export interface AnalysisResult {
   bpm: number;
   grid: number;
   peaks: Float32Array;
+  detail: Float32Array;
 }
 
 let worker: Worker | null = null;
@@ -124,13 +128,13 @@ export async function analyzeBuffer(buf: AudioBuffer) {
       const req: AnalysisRequest = { id, data, sampleRate, duration };
       w.postMessage(req, [data.buffer]);
     });
-    return { bpm: res.bpm, grid: res.grid, peaks: res.peaks, duration };
+    return { bpm: res.bpm, grid: res.grid, peaks: res.peaks, detail: res.detail, duration };
   } catch {
     // Worker unavailable: analyse on the main thread instead.
     worker = null;
     const copy = buf.getChannelData(0);
     const bpm = detectBPM(copy, sampleRate, duration);
     const grid = detectBeatOffset(copy, sampleRate, duration, bpm);
-    return { bpm, grid, peaks: computePeaks(copy), duration };
+    return { bpm, grid, peaks: computePeaks(copy), detail: computePeaks(copy, detailCount(duration)), duration };
   }
 }

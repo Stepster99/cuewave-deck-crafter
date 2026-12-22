@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { revealLastRecording, setRecFormat, toggleRecording } from "@/audio/recorder";
 import { recTime } from "@/audio/wav";
 import { desktopApi } from "@/desktop/bridge";
+import { setQuantize } from "@/controls/actions";
 import { HIDDEN_CTLS, HIDDEN_LABELS } from "@/controls/defs";
 import { cn } from "@/lib/utils";
 import {
@@ -25,6 +26,7 @@ export function Header() {
   const mapCount = useStore((s) => s.mapCount);
   const recording = useStore((s) => s.recording);
   const recFormat = useStore((s) => s.recFormat);
+  const quantize = useStore((s) => s.quantize);
   const recStart = useStore((s) => s.recStart);
   const lastRecording = useStore((s) => s.lastRecording);
   const [, tick] = useState(0);
@@ -105,6 +107,15 @@ export function Header() {
             e.target.value = "";
           }}
         />
+        <button
+          type="button"
+          aria-pressed={quantize}
+          onClick={() => setQuantize(!quantize)}
+          className={cn(btn, quantize && "border-primary bg-primary/20 text-primary")}
+          title="Quantize: Cue, Hot Cues und Loops rasten auf den nächsten Schlag ein"
+        >
+          Q
+        </button>
         <select
           aria-label="Aufnahmeformat"
           title="Aufnahmeformat"

@@ -9,6 +9,11 @@ export interface Track {
   /** Seconds to the first beat (beat grid); missing in tracks added before 1.0.8. */
   grid?: number;
   peaks: Float32Array;
+  /** 100 peaks per second for the zoomed waveform (added in 1.0.9). */
+  detail?: Float32Array;
+  /** Saved cue point and hot cues (seconds). */
+  cue?: number;
+  hot?: (number | null)[];
   duration: number;
   added: number;
 }

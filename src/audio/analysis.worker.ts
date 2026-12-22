@@ -1,4 +1,4 @@
-import { computePeaks, detectBeatOffset, detectBPM, type AnalysisRequest, type AnalysisResult } from "./analysis";
+import { computePeaks, detailCount, detectBeatOffset, detectBPM, type AnalysisRequest, type AnalysisResult } from "./analysis";
 
 const scope = self as unknown as {
   onmessage: ((e: MessageEvent<AnalysisRequest>) => void) | null;
@@ -10,5 +10,6 @@ scope.onmessage = (e) => {
   const peaks = computePeaks(data);
   const bpm = detectBPM(data, sampleRate, duration);
   const grid = detectBeatOffset(data, sampleRate, duration, bpm);
-  scope.postMessage({ id, bpm, grid, peaks }, [peaks.buffer]);
+  const detail = computePeaks(data, detailCount(duration));
+  scope.postMessage({ id, bpm, grid, peaks, detail }, [peaks.buffer, detail.buffer]);
 };

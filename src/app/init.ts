@@ -3,7 +3,7 @@ import { decks } from "@/audio/decks";
 import { resume } from "@/audio/engine";
 import { listOutputs, restoreOutputs } from "@/audio/outputs";
 import { DECK_IDS } from "@/controls/defs";
-import { refreshLibrary } from "@/library/library";
+import { refreshLibrary, saveCues } from "@/library/library";
 import { handleMidi, initMidi } from "@/midi/midi";
 import { registerPwa } from "@/pwa/register";
 import { log, useStore } from "@/store";
@@ -18,6 +18,7 @@ export function initApp() {
 
   for (const dk of DECK_IDS) {
     const d = decks[dk];
+    d.onCues = () => void saveCues(dk).catch(() => log("Cue-Punkte konnten nicht gespeichert werden"));
     d.onChange = () =>
       useStore.setState((s) => ({
         deckMeta: { ...s.deckMeta, [dk]: { title: d.title, bpm: d.bpm, duration: d.duration } },

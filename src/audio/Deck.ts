@@ -7,14 +7,18 @@
  * Echo (delay + feedback) runs in parallel after the filter; PFL taps before the channel fader.
  */
 import { ctx, cueBus, master, resume } from "./engine";
-import { clamp, echoDelay, faderGain, filterSetting } from "./math";
+import { clamp, echoDelay, faderGain, filterSetting, snapToBeat } from "./math";
 
 export interface DeckTrack {
   name: string;
   blob: Blob;
+  id?: number;
   bpm: number;
   grid?: number;
   peaks: Float32Array;
+  detail?: Float32Array;
+  cue?: number;
+  hot?: (number | null)[];
   duration: number;
 }
 
@@ -46,6 +50,13 @@ export class Deck {
   pfl = false;
   duration = 0;
   peaks: Float32Array | null = null;
+  detail: Float32Array | null = null;
+  /** Library id of the loaded track (to save cues). */
+  trackId: number | null = null;
+  /** Snap cue points, hot cues and loops to the beat grid. */
+  static quantize = true;
+  /** Called when cue point or hot cues change (saved with the track). */
+  onCues: (() => void) | null = null;
   title = "";
   /** Relative jog ticks collected since the last frame (encoder / platter). */
   jogDelta = 0;
@@ -115,12 +126,14 @@ export class Deck {
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = URL.createObjectURL(t.blob);
     this.audio.src = this.url;
-    this.cuePt = 0;
-    this.hot = [null, null, null, null];
+    this.trackId = t.id ?? null;
+    this.cuePt = t.cue ?? 0;
+    this.hot = [0, 1, 2, 3].map((i) => t.hot?.[i] ?? null);
     this.loop = null;
     this.bpm = t.bpm;
     this.grid = t.grid ?? 0;
     this.peaks = t.peaks;
+    this.detail = t.detail ?? null;
     this.duration = t.duration;
     this.title = t.name;
     this.applyRate();
@@ -132,6 +145,10 @@ export class Deck {
   }
   pos() {
     return this.audio.currentTime || 0;
+  }
+  /** Position snapped to the beat grid when quantize is on. */
+  snap(t: number) {
+    return Deck.quantize && this.bpm ? Math.min(snapToBeat(t, this.beatLen(), this.grid), this.duration - 0.01) : t;
   }
   start() {
     if (!this.duration) return;
@@ -187,17 +204,25 @@ export class Deck {
     } else if (Math.abs(this.pos() - this.cuePt) < 0.03) {
       this.cueHeld = true;
       this.start();
-    } else this.cuePt = this.pos();
+    } else {
+      this.cuePt = this.snap(this.pos());
+      this.seek(this.cuePt);
+      this.onCues?.();
+    }
   }
 
   hotcue(i: number) {
     if (this.hcDel) {
       this.hot[i] = null;
       this.hcDel = false;
+      this.onCues?.();
       return;
     }
     const h = this.hot[i];
-    if (h == null) this.hot[i] = this.pos();
+    if (h == null) {
+      this.hot[i] = this.snap(this.pos());
+      this.onCues?.();
+    }
     else {
       this.seek(h);
       if (!this.playing) this.start();
@@ -210,8 +235,11 @@ export class Deck {
   }
   setLoop(beats: number) {
     if (!this.bpm) return;
-    const s = this.pos();
-    this.loop = { s, e: s + beats * this.beatLen(), beats };
+    // Quantized: the loop starts on the last beat that has passed, so it stays in time.
+    const p = this.pos();
+    const b = this.beatLen();
+    const s = Deck.quantize ? Math.max(0, this.grid + Math.floor((p - this.grid + 0.02) / b) * b) : p;
+    this.loop = { s, e: s + beats * b, beats };
   }
 
   /** Temporary tempo push/pull of ±4 % for 250 ms. */
