@@ -4,6 +4,7 @@ import { resume } from "@/audio/engine";
 import { listOutputs, restoreOutputs } from "@/audio/outputs";
 import { DECK_IDS } from "@/controls/defs";
 import { refreshLibrary, saveCues } from "@/library/library";
+import { startScanner } from "@/library/scan";
 import { handleMidi, initMidi } from "@/midi/midi";
 import { registerPwa } from "@/pwa/register";
 import { log, useStore } from "@/store";
@@ -18,6 +19,7 @@ export function initApp() {
 
   for (const dk of DECK_IDS) {
     const d = decks[dk];
+    d.onLost = () => log(`Deck ${dk}: „${d.title}“ ist nicht lesbar (Datei verschoben oder Laufwerk getrennt?)`);
     d.onCues = () => void saveCues(dk).catch(() => log("Cue-Punkte konnten nicht gespeichert werden"));
     d.onChange = () =>
       useStore.setState((s) => ({
@@ -30,7 +32,7 @@ export function initApp() {
   document.addEventListener("pointerdown", resume, { once: true });
   navigator.mediaDevices?.addEventListener?.("devicechange", () => void listOutputs());
   void restoreOutputs();
-  refreshLibrary().catch(() => log("Bibliothek nicht verfügbar (IndexedDB blockiert)"));
+  refreshLibrary().then(startScanner).catch(() => log("Bibliothek nicht verfügbar (IndexedDB blockiert)"));
   void initMidi();
   void registerPwa();
 

@@ -26,7 +26,8 @@ export interface UiState {
   midiIn: string;
   tracks: Track[];
   libReady: boolean;
-  busy: number;
+  /** Background BPM analysis: tracks left; resting while music plays. */
+  scan: { left: number; resting: boolean } | null;
   search: string;
   sort: LibSort;
   sel: number;
@@ -68,7 +69,7 @@ export const useStore = create<UiState>(() => ({
   openFolders: [],
   importing: null,
   libReady: false,
-  busy: 0,
+  scan: null,
   search: "",
   sort: "added",
   sel: 0,

@@ -3,11 +3,15 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { fmtTime } from "@/audio/math";
 import {
   collectDropped, folderTree, fromFolderInput, importFiles, isAudio, loadToDeck, moveTrack, removeFolder,
-  removeTrack, TRACK_MIME, visibleTracks, type FolderNode,
+  removeTrack, TRACK_MIME, visible, type FolderNode,
 } from "@/library/library";
 import { cn } from "@/lib/utils";
 import { useStore, type LibSort } from "@/store";
 import { Pick } from "./Pick";
+
+/** Heights of a row and of the table head in the list (px). */
+const ROW = 28;
+const HEAD = 24;
 
 const rowBtn =
   "h-6 rounded border border-border bg-secondary px-1.5 text-[11px] font-semibold shadow-key transition-colors";
@@ -189,18 +193,34 @@ export function LibraryPanel() {
   const sort = useStore((s) => s.sort);
   const sel = useStore((s) => s.sel);
   const folder = useStore((s) => s.folder);
-  const busy = useStore((s) => s.busy > 0);
+  const scan = useStore((s) => s.scan);
   const importing = useStore((s) => s.importing);
   const ready = useStore((s) => s.libReady);
-  const rows = useMemo(() => visibleTracks(tracks, search, sort, folder), [tracks, search, sort, folder]);
+  const rows = visible();
   const file = useRef<HTMLInputElement>(null);
-  const body = useRef<HTMLTableSectionElement>(null);
+  // Only the rows in view are drawn, so 10,000 tracks scroll as smoothly as ten.
+  const list = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ top: 0, height: 600 });
+  const first = Math.max(0, Math.min(Math.floor(view.top / ROW) - 5, rows.length - 1));
+  const last = Math.min(rows.length, Math.ceil((view.top + view.height) / ROW) + 5);
   const [over, setOver] = useState(false);
-  const showFolder = folder === null || rows.some((t) => (t.folder ?? "") !== folder);
+  const showFolder = useMemo(() => folder === null || rows.some((t) => (t.folder ?? "") !== folder), [rows, folder]);
 
   useEffect(() => {
-    body.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
-  }, [sel]);
+    const el = list.current;
+    if (!el) return;
+    const measure = () => setView({ top: el.scrollTop, height: el.clientHeight });
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const top = sel * ROW;
+    if (top < el.scrollTop) el.scrollTop = top;
+    else if (top + ROW + HEAD > el.scrollTop + el.clientHeight) el.scrollTop = top + ROW + HEAD - el.clientHeight;
+  }, [sel, folder, search, sort]);
 
   return (
     <section
@@ -249,8 +269,17 @@ export function LibraryPanel() {
               <Loader2 className="size-3.5 animate-spin" /> Import {importing.done}/{importing.total}
             </span>
           )}
+          {scan && !importing && (
+            <span
+              className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground"
+              title="BPM und Länge werden im Hintergrund ermittelt. Während Musik läuft, macht die Analyse Pause."
+            >
+              {!scan.resting && <Loader2 className="size-3 animate-spin" />}
+              BPM {scan.resting ? "pausiert" : "folgt"}: {scan.left.toLocaleString("de-DE")}
+            </span>
+          )}
           <button type="button" onClick={() => file.current?.click()} className={cn(headBtn, "border-primary bg-primary text-primary-foreground")}>
-            {busy && !importing ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+            <Plus className="size-3.5" />
             Tracks
           </button>
           <input
@@ -268,10 +297,14 @@ export function LibraryPanel() {
           />
         </div>
 
-        <div className="min-h-0 flex-1 overflow-auto rounded-md bg-well">
+        <div
+          ref={list}
+          onScroll={(e) => setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })}
+          className="min-h-0 flex-1 overflow-auto rounded-md bg-well"
+        >
           <table className="w-full table-fixed border-collapse text-left text-xs">
             <thead className="sticky top-0 z-10 bg-chassis text-[9px] uppercase tracking-widest text-muted-foreground">
-              <tr>
+              <tr style={{ height: HEAD }}>
                 <th className="px-2.5 py-1 font-medium">Titel</th>
                 {showFolder && <th className="w-[22%] px-2 py-1 font-medium">Ordner</th>}
                 <th className="w-14 px-2 py-1 font-medium">BPM</th>
@@ -279,10 +312,14 @@ export function LibraryPanel() {
                 <th className="w-32 px-2 py-1" />
               </tr>
             </thead>
-            <tbody ref={body}>
-              {rows.map((t, i) => (
+            <tbody>
+              {first > 0 && <tr aria-hidden style={{ height: first * ROW }} />}
+              {rows.slice(first, last).map((t, n) => {
+                const i = first + n;
+                return (
                 <tr
                   key={t.id}
+                  style={{ height: ROW }}
                   aria-selected={i === sel}
                   draggable
                   onDragStart={(e) => {
@@ -296,8 +333,8 @@ export function LibraryPanel() {
                 >
                   <td className="truncate px-2.5 py-1 font-medium">{t.name}</td>
                   {showFolder && <td className="truncate px-2 py-1 text-muted-foreground">{t.folder || "–"}</td>}
-                  <td className="px-2 py-1 font-mono tabular-nums">{t.bpm}</td>
-                  <td className="px-2 py-1 font-mono tabular-nums">{fmtTime(t.duration)}</td>
+                  <td className="px-2 py-1 font-mono tabular-nums">{t.bpm || (t.bad ? "–" : "…")}</td>
+                  <td className="px-2 py-1 font-mono tabular-nums">{t.duration ? fmtTime(t.duration) : t.bad ? "–" : "…"}</td>
                   <td className="px-2 py-0.5">
                     <div className="flex justify-end gap-1">
                       <button
@@ -327,7 +364,9 @@ export function LibraryPanel() {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
+              {last < rows.length && <tr aria-hidden style={{ height: (rows.length - last) * ROW }} />}
               {ready && !rows.length && (
                 <tr>
                   <td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">

@@ -115,10 +115,10 @@ function getWorker() {
   return worker;
 }
 
-/** Analyse a decoded track off the main thread. */
-export async function analyzeBuffer(buf: AudioBuffer) {
+/** Analyse a decoded track off the main thread. `duration`: full length when only the start was decoded. */
+export async function analyzeBuffer(buf: AudioBuffer, duration = buf.duration) {
   const data = buf.getChannelData(0).slice();
-  const { sampleRate, duration } = buf;
+  const { sampleRate } = buf;
   try {
     const w = getWorker();
     const id = ++seq;

@@ -13,11 +13,13 @@ import { clamp, echoDelay, faderGain, filterSetting, snapToBeat } from "./math";
 
 export interface DeckTrack {
   name: string;
-  blob: Blob;
+  /** The audio: a local address streamed while playing, or the file's data. */
+  src: string | Blob;
   id?: number;
   bpm: number;
   grid?: number;
-  peaks: Float32Array;
+  /** Missing until the track has been analysed. */
+  peaks?: Float32Array;
   detail?: Float32Array;
   cue?: number;
   hot?: (number | null)[];
@@ -84,8 +86,9 @@ export class Deck {
   private bOff0 = 0;
   private curRate = 1;
   private loadSeq = 0;
-  /** The decoded track of the current load (shared with the library's background analysis). */
-  decoded: Promise<AudioBuffer> | null = null;
+  private decoding: Promise<AudioBuffer> | null = null;
+  /** Called when the file can no longer be read (moved, deleted, drive unplugged). */
+  onLost: (() => void) | null = null;
   private handing = false;
   private readonly lo = this.eq("lowshelf", 250);
   private readonly mid = this.eq("peaking", 1000);
@@ -123,6 +126,14 @@ export class Deck {
     this.vol.connect(this.an);
     this.vol.connect(this.xf).connect(master);
 
+    this.audio.onloadedmetadata = () => {
+      if (this.duration || !Number.isFinite(this.audio.duration)) return;
+      this.duration = this.audio.duration; // not analysed yet: playable right away
+      this.onChange?.();
+    };
+    this.audio.onerror = () => {
+      if (this.audio.error && this.url) this.onLost?.();
+    };
     this.audio.onended = () => {
       this.audio.currentTime = 0;
     };
@@ -139,15 +150,10 @@ export class Deck {
   loadTrack(t: DeckTrack) {
     this.stop();
     this.buf = null;
-    const seq = ++this.loadSeq;
-    this.decoded = t.blob.arrayBuffer().then((a) => ctx.decodeAudioData(a));
-    this.decoded
-      .then((b) => {
-        if (seq === this.loadSeq) this.buf = b;
-      })
-      .catch(() => {});
-    if (this.url) URL.revokeObjectURL(this.url);
-    this.url = URL.createObjectURL(t.blob);
+    this.loadSeq++;
+    this.decoding = null;
+    if (this.url?.startsWith("blob:")) URL.revokeObjectURL(this.url);
+    this.url = typeof t.src === "string" ? t.src : URL.createObjectURL(t.src);
     this.audio.src = this.url;
     this.trackId = t.id ?? null;
     this.cuePt = t.cue ?? 0;
@@ -155,12 +161,48 @@ export class Deck {
     this.loop = null;
     this.bpm = t.bpm;
     this.grid = t.grid ?? 0;
-    this.peaks = t.peaks;
+    this.peaks = t.peaks ?? null;
     this.detail = t.detail ?? null;
     this.duration = t.duration;
     this.title = t.name;
     this.applyRate();
     this.onChange?.();
+  }
+
+  /** Analysis of the loaded track has finished (it may already be playing). */
+  setAnalysis(a: { bpm: number; grid: number; peaks: Float32Array; detail: Float32Array; duration: number }) {
+    Object.assign(this, { bpm: a.bpm, grid: a.grid, peaks: a.peaks, detail: a.detail, duration: a.duration });
+    this.applyRate(); // echo time follows the tempo
+    this.onChange?.();
+  }
+
+  /**
+   * Decode the whole track (about 20 MB of memory per minute). Only done when a loop is set
+   * or a track still has to be analysed; plain playback just streams the file.
+   */
+  decode(): Promise<AudioBuffer> {
+    const url = this.url;
+    if (!url) return Promise.reject(new Error("Kein Track geladen"));
+    if (this.decoding) return this.decoding;
+    const seq = this.loadSeq;
+    const job = fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error(`Datei nicht lesbar (${r.status})`);
+        return r.arrayBuffer();
+      })
+      .then((a) => ctx.decodeAudioData(a));
+    this.decoding = job;
+    job
+      .then((b) => {
+        if (seq !== this.loadSeq) return;
+        this.buf = b;
+        // A loop is already running the simple way: carry on gap-free.
+        if (this.loop && !this.bsrc && this.playing && this.canBuffer()) this.startBuffer(this.audio.currentTime);
+      })
+      .catch(() => {
+        if (seq === this.loadSeq) this.decoding = null; // try again with the next loop
+      });
+    return job;
   }
 
   get playing() {
@@ -366,6 +408,7 @@ export class Deck {
     const b = this.beatLen();
     const s = Deck.quantize ? Math.max(0, this.grid + Math.floor((p - this.grid + 0.02) / b) * b) : p;
     this.loop = { s, e: s + beats * b, beats };
+    if (!this.buf) this.decode().catch(() => {});
     if (!this.playing) return;
     if (this.bsrc) {
       this.anchor();

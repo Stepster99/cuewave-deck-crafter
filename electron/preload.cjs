@@ -24,5 +24,6 @@ contextBridge.exposeInMainWorld("webdjDesktop", {
       return null;
     }
   },
+  trackUrl: (file) => ipcRenderer.invoke("track:url", file),
   trackRead: (file) => ipcRenderer.invoke("track:read", file),
 });

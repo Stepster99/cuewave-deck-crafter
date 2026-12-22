@@ -90,7 +90,7 @@ ipcMain.handle("desktop:version", (event) => (own(event) ? app.getVersion() : ""
 ipcMain.handle("desktop:status", (event) => (own(event) && updater ? updater.status() : { state: "disabled" }));
 ipcMain.handle("desktop:check", (event) => (own(event) && updater ? updater.check() : { state: "disabled" }));
 require("./recorder.cjs").registerRecorder({ app, ipcMain, shell, own });
-require("./tracks.cjs").registerTracks({ ipcMain, own });
+require("./tracks.cjs").registerTracks({ ipcMain, own, streaming: !DEV });
 
 function createWindow() {
   // MIDI controllers (incl. SysEx), audio devices and output selection work without a prompt.
@@ -137,7 +137,7 @@ app.whenReady().then(() => {
     );
     return app.quit();
   }
-  const server = createStaticServer(CLIENT, HOST);
+  const server = createStaticServer(CLIENT, HOST, require("./tracks.cjs").trackFile);
   server.once("error", (error) => {
     dialog.showErrorBox(app.getName(), `Start nicht möglich: Port ${PORT} ist belegt (${error.code}).`);
     app.quit();

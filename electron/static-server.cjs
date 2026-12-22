@@ -22,6 +22,19 @@ const TYPES = {
   ".txt": "text/plain; charset=utf-8",
   ".map": "application/json; charset=utf-8",
   ".wasm": "application/wasm",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".flac": "audio/flac",
+  ".ogg": "audio/ogg",
+  ".oga": "audio/ogg",
+  ".opus": "audio/ogg",
+  ".m4a": "audio/mp4",
+  ".mp4": "audio/mp4",
+  ".aac": "audio/aac",
+  ".aif": "audio/aiff",
+  ".aiff": "audio/aiff",
+  ".webm": "audio/webm",
+  ".wma": "audio/x-ms-wma",
 };
 
 /** The shell HTML written by the SPA build. */
@@ -43,12 +56,12 @@ function resolveFile(root, shell, pathname) {
   return path.extname(rel) && !rel.endsWith(".html") ? null : shell;
 }
 
-function sendFile(req, res, file) {
+function sendFile(req, res, file, cache = "no-cache") {
   const { size } = fs.statSync(file);
   const headers = {
     "content-type": TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream",
     "accept-ranges": "bytes",
-    "cache-control": "no-cache",
+    "cache-control": cache,
   };
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
   let start = 0;
@@ -67,14 +80,17 @@ function sendFile(req, res, file) {
   headers["content-length"] = String(end - start + 1);
   res.writeHead(status, headers);
   if (req.method === "HEAD" || size === 0) return void res.end();
-  fs.createReadStream(file, { start, end }).on("error", () => res.destroy()).pipe(res);
+  const stream = fs.createReadStream(file, { start, end }).on("error", () => res.destroy());
+  res.on("close", () => stream.destroy()); // the player skipped ahead or loaded another track
+  stream.pipe(res);
 }
 
 /**
  * @param {string} root  absolute path of dist/client
  * @param {string} host  expected Host header ("127.0.0.1:PORT"); other hosts get 403
+ * @param {(pathname: string) => string | null | undefined} [trackFile]  library track behind an address
  */
-function createStaticServer(root, host) {
+function createStaticServer(root, host, trackFile = () => undefined) {
   const shell = findShell(root);
   return http.createServer((req, res) => {
     const site = req.headers["sec-fetch-site"];
@@ -85,7 +101,13 @@ function createStaticServer(root, host) {
       return void res.writeHead(403).end();
     if (req.method !== "GET" && req.method !== "HEAD") return void res.writeHead(405).end();
     try {
-      const file = resolveFile(root, shell, new URL(req.url, `http://${host}`).pathname);
+      const { pathname } = new URL(req.url, `http://${host}`);
+      const track = trackFile(pathname);
+      if (track !== undefined) {
+        if (!track || !fs.existsSync(track)) return void res.writeHead(404).end("Not found");
+        return sendFile(req, res, track, "no-store");
+      }
+      const file = resolveFile(root, shell, pathname);
       if (!file) return void res.writeHead(404).end("Not found");
       sendFile(req, res, file);
     } catch (error) {

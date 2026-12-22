@@ -8,12 +8,12 @@ export interface Track {
   blob?: Blob;
   /** Where the file lives on the PC (desktop app): only the location is stored. */
   path?: string;
+  /** 0 = not analysed yet. */
   bpm: number;
+  /** The file could not be decoded: do not try again. */
+  bad?: boolean;
   /** Seconds to the first beat (beat grid); missing in tracks added before 1.0.8. */
   grid?: number;
-  peaks: Float32Array;
-  /** 100 peaks per second for the zoomed waveform (added in 1.0.9). */
-  detail?: Float32Array;
   /** Saved cue point and hot cues (seconds). */
   cue?: number;
   hot?: (number | null)[];
@@ -25,26 +25,73 @@ export interface Track {
   size?: number;
 }
 
+/** Waveforms live in their own store: with thousands of tracks they are far too big to keep in memory. */
+export interface Waves {
+  peaks: Float32Array;
+  /** 100 peaks per second for the zoomed waveform; missing in very old entries. */
+  detail?: Float32Array;
+}
+interface StoredWaves {
+  id: number;
+  peaks: Uint8Array;
+  detail?: Uint8Array;
+}
+export const packWave = (p: Float32Array) => Uint8Array.from(p, (v) => Math.round(Math.min(1, Math.max(0, v)) * 255));
+export const unpackWave = (p: Uint8Array) => Float32Array.from(p, (v) => v / 255);
+const pack = (id: number, w: Waves): StoredWaves => ({
+  id,
+  peaks: packWave(w.peaks),
+  ...(w.detail ? { detail: packWave(w.detail) } : {}),
+});
+
 interface WebDjDb extends DBSchema {
   tracks: { key: number; value: Track };
+  waves: { key: number; value: StoredWaves };
 }
 
 let dbp: Promise<IDBPDatabase<WebDjDb>> | null = null;
 const db = () =>
-  (dbp ??= openDB<WebDjDb>("webdj", 1, {
-    upgrade(d) {
-      d.createObjectStore("tracks", { keyPath: "id", autoIncrement: true });
+  (dbp ??= openDB<WebDjDb>("webdj", 2, {
+    async upgrade(d, old, _new, tx) {
+      if (old < 1) d.createObjectStore("tracks", { keyPath: "id", autoIncrement: true });
+      d.createObjectStore("waves", { keyPath: "id" });
+      if (old < 1) return;
+      // Version 1 kept the waveforms inside the tracks: move them out.
+      let c = await tx.objectStore("tracks").openCursor();
+      while (c) {
+        const { peaks, detail, ...t } = c.value as Track & Partial<Waves>;
+        if (peaks) await tx.objectStore("waves").put(pack(t.id, { peaks, ...(detail ? { detail } : {}) }));
+        await c.update(t);
+        c = await c.continue();
+      }
     },
   }));
 
 export const allTracks = async () => (await db()).getAll("tracks");
 
-export async function addTrack(t: Omit<Track, "id">): Promise<Track> {
-  // The store assigns the auto-increment id.
-  const id = await (await db()).add("tracks", t as Track);
-  return { ...t, id };
+/** Adds many tracks in one go; the store assigns the ids. */
+export async function addTracks(ts: Omit<Track, "id">[]): Promise<Track[]> {
+  const tx = (await db()).transaction("tracks", "readwrite");
+  const ids = await Promise.all(ts.map((t) => tx.store.add(t as Track)));
+  await tx.done;
+  return ts.map((t, i) => ({ ...t, id: ids[i] as number }));
 }
 
-export const putTrack = async (t: Track) => (await db()).put("tracks", t);
+export async function putTracks(ts: Track[]) {
+  const tx = (await db()).transaction("tracks", "readwrite");
+  await Promise.all(ts.map((t) => tx.store.put(t)));
+  await tx.done;
+}
 
-export const deleteTrack = async (id: number) => (await db()).delete("tracks", id);
+export async function deleteTracks(ids: number[]) {
+  const tx = (await db()).transaction(["tracks", "waves"], "readwrite");
+  await Promise.all(ids.flatMap((id) => [tx.objectStore("tracks").delete(id), tx.objectStore("waves").delete(id)]));
+  await tx.done;
+}
+
+export const putWaves = async (id: number, w: Waves) => (await db()).put("waves", pack(id, w));
+
+export async function getWaves(id: number): Promise<Waves | null> {
+  const w = await (await db()).get("waves", id);
+  return w ? { peaks: unpackWave(w.peaks), ...(w.detail ? { detail: unpackWave(w.detail) } : {}) } : null;
+}

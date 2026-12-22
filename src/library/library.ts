@@ -1,11 +1,12 @@
 import { desktopApi } from "@/desktop/bridge";
 import { analyzeBuffer } from "@/audio/analysis";
 import { decks } from "@/audio/decks";
-import { ctx } from "@/audio/engine";
 import { clamp } from "@/audio/math";
 import type { DeckId } from "@/controls/defs";
-import { askConfirm, log, useStore, type LibSort } from "@/store";
-import { addTrack, allTracks, deleteTrack, putTrack, type Track } from "./db";
+import { askConfirm, log, logSoon, useStore, type LibSort } from "@/store";
+import { addTracks, allTracks, deleteTracks, getWaves, putTracks, putWaves, type Track } from "./db";
+import { decodeAudio } from "./scan";
+import { trackBlob, trackSource } from "./source";
 
 /** Drag & drop type for a library track (value = track id). */
 export const TRACK_MIME = "application/x-webdj-track";
@@ -14,18 +15,26 @@ export const TRACK_MIME = "application/x-webdj-track";
 export const inFolder = (t: Track, f: string | null) =>
   f === null || (t.folder ?? "") === f || (t.folder ?? "").startsWith(f + "/");
 
+const byName = new Intl.Collator("de", { numeric: true });
+
 export function visibleTracks(tracks: Track[], search: string, sort: LibSort, folder: string | null = null): Track[] {
   const q = search.toLowerCase();
+  const bpm = (t: Track) => t.bpm || Infinity; // not analysed yet: last
   return tracks
     .filter((t) => inFolder(t, folder) && (t.name.toLowerCase().includes(q) || (t.folder ?? "").toLowerCase().includes(q)))
     .sort((a, b) =>
-      sort === "name" ? a.name.localeCompare(b.name) : sort === "bpm" ? a.bpm - b.bpm : b.added - a.added,
+      sort === "name" ? byName.compare(a.name, b.name) : sort === "bpm" ? (bpm(a) === bpm(b) ? 0 : bpm(a) - bpm(b)) : b.added - a.added,
     );
 }
 
-const visible = () => {
+/** The list as shown. Cached: sorting 10,000 tracks for every step of the browse knob is too slow. */
+let shown: { key: unknown[]; rows: Track[] } | null = null;
+export const visible = () => {
   const s = useStore.getState();
-  return visibleTracks(s.tracks, s.search, s.sort, s.folder);
+  const key = [s.tracks, s.search, s.sort, s.folder];
+  if (!shown || shown.key.some((k, i) => k !== key[i]))
+    shown = { key, rows: visibleTracks(s.tracks, s.search, s.sort, s.folder) };
+  return shown.rows;
 };
 
 export async function refreshLibrary() {
@@ -87,13 +96,18 @@ const readAll = (r: FileSystemDirectoryReader) =>
     next();
   });
 
-async function walk(e: Entry, folder: string, out: Incoming[]) {
-  if (e.isFile) {
-    const f = await new Promise<File>((ok, err) => (e as FileSystemFileEntry).file(ok, err));
-    if (isAudio(f)) out.push({ file: f, folder });
-  } else if (e.isDirectory) {
+const fileOf = (e: Entry) =>
+  new Promise<File | null>((ok) => (e as FileSystemFileEntry).file(ok, () => ok(null))); // unreadable: skip
+
+async function walk(entries: Entry[], folder: string, out: Incoming[]) {
+  const files = await Promise.all(entries.filter((e) => e.isFile && AUDIO.test(e.name)).map(fileOf));
+  for (const file of files) if (file) out.push({ file, folder });
+  if (out.length) logSoon(`Ordner wird gelesen … ${out.length} Lieder gefunden`);
+  for (const e of entries) {
+    if (!e.isDirectory) continue;
     const path = folder ? `${folder}/${e.name}` : e.name;
-    for (const c of await readAll((e as FileSystemDirectoryEntry).createReader())) await walk(c, path, out);
+    // One unreadable sub-folder must not stop the whole import.
+    await walk(await readAll((e as FileSystemDirectoryEntry).createReader()).catch(() => []), path, out);
   }
 }
 
@@ -103,7 +117,7 @@ export async function collectDropped(dt: DataTransfer, into = ""): Promise<Incom
     .map((i) => i.webkitGetAsEntry?.())
     .filter((e): e is Entry => !!e);
   const out: Incoming[] = [];
-  if (entries.length) for (const e of entries) await walk(e, into, out);
+  if (entries.length) await walk(entries, into, out);
   else for (const f of Array.from(dt.files)) if (isAudio(f)) out.push({ file: f, folder: into });
   return out;
 }
@@ -117,55 +131,84 @@ export const fromFolderInput = (files: FileList | null, into = ""): Incoming[] =
       return { file: f, folder: [into, dir].filter(Boolean).join("/") };
     });
 
-/** Import many files, skipping ones already in the same folder. Shows progress. */
-export async function importFiles(input: Incoming[]) {
-  let items = input;
-  // Tracks stored as a copy (older versions) become path-only when their file is imported again.
-  let freed = 0;
-  const api = desktopApi();
-  const rest: Incoming[] = [];
-  for (const i of items) {
-    const path = api?.trackPath?.(i.file);
-    const old = path
-      ? useStore.getState().tracks.find((t) => t.blob && !t.path && stem(t.name) === stem(i.file.name) && (t.size ?? t.blob.size) === i.file.size)
-      : undefined;
-    if (old && path) {
-      const { blob: _drop, ...keep } = old;
-      await putTrack({ ...keep, path, size: i.file.size, folder: i.folder || old.folder || "" });
-      freed++;
-    } else rest.push(i);
+const keyOf = (folder: string, name: string, size: number | undefined) => `${folder}|${stem(name)}|${size ?? ""}`;
+
+/**
+ * Import files. They are only listed here (name, folder, place on the PC), so even 10,000 tracks
+ * take seconds; BPM follows in the background (scan.ts), the waveform when a track is first loaded.
+ */
+export async function importFiles(items: Incoming[]): Promise<Track[]> {
+  if (!items.length) {
+    log("Keine Audiodateien gefunden");
+    return [];
   }
-  if (freed) {
-    await refreshLibrary();
-    log(`${freed} Tracks: Kopie gelöscht, es wird nur noch der Speicherort gemerkt`);
-  }
-  items = rest;
-  const have = new Set(useStore.getState().tracks.map((t) => `${t.folder ?? ""}|${stem(t.name)}|${t.size ?? ""}`));
-  const todo = items.filter((i) => !have.has(`${i.folder}|${stem(i.file.name)}|${i.file.size}`));
-  const skipped = items.length - todo.length;
-  if (!todo.length) {
-    if (freed) return;
-    log(skipped ? `Schon in der Bibliothek (${skipped})` : "Keine Audiodateien gefunden");
-    return;
-  }
-  let ok = 0;
-  useStore.setState({ importing: { done: 0, total: todo.length } });
+  useStore.setState({ importing: { done: 0, total: items.length } });
+  const added: Track[] = [];
   try {
-    for (const [n, i] of todo.entries()) {
-      try {
-        await addFile(i.file, i.folder, false);
-        ok++;
-      } catch {
-        log(`Nicht unterstützt: ${i.file.name}`);
+    const { tracks } = useStore.getState();
+    const byPath = new Set(tracks.flatMap((t) => (t.path ? [t.path] : [])));
+    const byKey = new Map(tracks.map((t) => [keyOf(t.folder ?? "", t.name, t.size), t]));
+    const copies = new Map(
+      tracks.flatMap((t) => (t.blob && !t.path ? [[keyOf("", t.name, t.size ?? t.blob.size), t] as const] : [])),
+    );
+    const api = desktopApi();
+    const fresh: Omit<Track, "id">[] = [];
+    const changed: Track[] = [];
+    let freed = 0;
+    for (const { file, folder } of items) {
+      const path = api?.trackPath?.(file) ?? undefined;
+      const key = keyOf(folder, file.name, file.size);
+      const copyKey = keyOf("", file.name, file.size);
+      const copy = path ? copies.get(copyKey) : undefined;
+      const same = byKey.get(key);
+      if (path && byPath.has(path)) continue;
+      if (copy && path) {
+        // Stored as a copy by an older version: from now on only the location is kept.
+        const { blob: _drop, ...keep } = copy;
+        changed.push({ ...keep, path, size: file.size, folder: folder || copy.folder || "" });
+        copies.delete(copyKey);
+        freed++;
+      } else if (same) {
+        if (path && same.path) changed.push({ ...same, path }); // the folder has moved on the PC
+      } else {
+        const t = {
+          name: stem(file.name),
+          ...(path ? { path } : { blob: file }),
+          bpm: 0,
+          duration: 0,
+          added: Date.now(),
+          folder,
+          size: file.size,
+        };
+        fresh.push(t);
+        byKey.set(key, { ...t, id: -1 });
       }
-      useStore.setState({ importing: { done: n + 1, total: todo.length } });
-      if (n % 5 === 4) await refreshLibrary();
+      if (path) byPath.add(path);
     }
+    if (changed.length) await putTracks(changed);
+    const skipped = items.length - fresh.length - changed.length;
+    for (let n = 0; n < fresh.length; n += 500) {
+      added.push(...(await addTracks(fresh.slice(n, n + 500))));
+      useStore.setState({ importing: { done: skipped + changed.length + added.length, total: items.length } });
+    }
+    await refreshLibrary();
+    log(
+      [
+        `Import fertig: ${added.length} neu`,
+        skipped && `${skipped} schon vorhanden`,
+        freed && `${freed} Kopien gelöscht`,
+        changed.length - freed > 0 && `${changed.length - freed} Speicherorte aktualisiert`,
+      ]
+        .filter(Boolean)
+        .join(", "),
+    );
+  } catch (err) {
+    log(`Import abgebrochen: ${err instanceof Error ? err.message : String(err)}`);
+    await refreshLibrary();
   } finally {
     useStore.setState({ importing: null });
-    await refreshLibrary();
   }
-  log(`Import fertig: ${ok} Tracks${skipped ? `, ${skipped} schon vorhanden` : ""}`);
+  return added;
 }
 
 const stem = (name: string) => name.replace(/\.[^.]+$/, "");
@@ -182,56 +225,15 @@ export async function moveTrack(id: number, folder: string) {
 export async function removeFolder(path: string) {
   const ts = useStore.getState().tracks.filter((t) => inFolder(t, path));
   if (!(await askConfirm(`Ordner „${path}“ mit ${ts.length} Tracks aus der Bibliothek entfernen? Die Dateien auf dem PC bleiben erhalten.`, "Entfernen"))) return;
-  for (const t of ts) await deleteTrack(t.id);
+  await deleteTracks(ts.map((t) => t.id));
   useStore.setState((s) => ({ folder: s.folder && inFolder({ folder: s.folder } as Track, path) ? null : s.folder }));
   await refreshLibrary();
   log(`Ordner entfernt: ${path}`);
 }
 
-/** The audio data of a library track: the stored copy, or the file read from its place on the PC. */
-export async function trackBlob(t: Track): Promise<Blob> {
-  if (t.blob) return t.blob;
-  const data = t.path ? await desktopApi()?.trackRead?.(t.path) : null;
-  if (!data) throw new Error(`Datei nicht gefunden: ${t.path ?? t.name}`);
-  return new Blob([data as BlobPart]);
-}
-
-/** Decode, analyse (worker) and store one audio file. */
-export async function addFile(file: File, folder = "", refresh = true): Promise<Track> {
-  log(`Analysiere ${file.name} …`);
-  useStore.setState((s) => ({ busy: s.busy + 1 }));
-  try {
-    const buf = await ctx.decodeAudioData(await file.arrayBuffer());
-    const a = await analyzeBuffer(buf);
-    const path = desktopApi()?.trackPath?.(file) ?? undefined;
-    const t = await addTrack({
-      name: file.name.replace(/\.[^.]+$/, ""),
-      // Desktop: remember only where the file is; browser: keep a copy.
-      ...(path ? { path } : { blob: file }),
-      bpm: a.bpm,
-      grid: a.grid,
-      detail: a.detail,
-      peaks: a.peaks,
-      duration: a.duration,
-      added: Date.now(),
-      folder,
-      size: file.size,
-    });
-    log(`Hinzugefügt: ${t.name} (${t.bpm} BPM)`);
-    if (refresh) await refreshLibrary();
-    return t;
-  } finally {
-    useStore.setState((s) => ({ busy: s.busy - 1 }));
-  }
-}
-
-export async function addFiles(files: Iterable<File>, folder = "") {
-  await importFiles(Array.from(files).filter(isAudio).map((file) => ({ file, folder })));
-}
-
 export async function removeTrack(t: Track) {
   if (!(await askConfirm(`„${t.name}“ aus der Bibliothek entfernen?`, "Entfernen"))) return;
-  await deleteTrack(t.id);
+  await deleteTracks([t.id]);
   await refreshLibrary();
   log(`Entfernt: ${t.name}`);
 }
@@ -240,20 +242,21 @@ export async function removeTrack(t: Track) {
 export async function loadToDeck(dk: DeckId, t: Track) {
   const d = decks[dk];
   if (d.playing && !(await askConfirm(`Deck ${dk} spielt gerade. Trotzdem laden?`, "Laden"))) return;
-  let blob: Blob;
+  let src: string | Blob;
+  let waves: Awaited<ReturnType<typeof getWaves>>;
   try {
-    blob = await trackBlob(t);
+    [src, waves] = await Promise.all([trackSource(t), getWaves(t.id)]);
   } catch (err) {
     log(err instanceof Error ? err.message : String(err));
     return;
   }
-  d.loadTrack({ ...t, blob });
+  d.loadTrack({ ...t, ...waves, src });
   log(`Deck ${dk}: ${t.name}`);
-  if (t.grid === undefined || !t.detail) void upgradeTrack(dk, t);
+  if (!t.bpm || t.grid === undefined || !waves?.detail) void analyseForDeck(dk, t);
 }
 
 const updateTrack = async (u: Track) => {
-  await putTrack(u);
+  await putTracks([u]);
   useStore.setState((s) => ({ tracks: s.tracks.map((x) => (x.id === u.id ? u : x)) }));
 };
 
@@ -264,22 +267,19 @@ export async function saveCues(dk: DeckId) {
   if (t) await updateTrack({ ...t, cue: d.cuePt, hot: [...d.hot] });
 }
 
-/** Tracks from older versions lack beat grid / zoom waveform: work them out once, in the background. */
-async function upgradeTrack(dk: DeckId, t: Track) {
+/** First time on a deck: work out waveform, beat grid and (if still missing) BPM. The track can already play. */
+async function analyseForDeck(dk: DeckId, t: Track) {
   try {
-    const d0 = decks[dk];
-    const buf = d0.trackId === t.id && d0.decoded ? await d0.decoded : await ctx.decodeAudioData(await (await trackBlob(t)).arrayBuffer());
-    const a = await analyzeBuffer(buf);
-    const cur = useStore.getState().tracks.find((x) => x.id === t.id) ?? t;
-    const u = { ...cur, grid: cur.grid ?? a.grid, detail: a.detail };
+    const a = await analyzeBuffer(await decodeAudio(await trackBlob(t)));
+    await putWaves(t.id, a);
+    const cur = useStore.getState().tracks.find((x) => x.id === t.id);
+    if (!cur) return; // removed meanwhile
+    const u = { ...cur, bpm: cur.bpm || a.bpm, grid: cur.grid ?? a.grid, duration: a.duration };
     await updateTrack(u);
     const d = decks[dk];
-    if (d.trackId === t.id) {
-      d.grid = u.grid;
-      d.detail = a.detail;
-    }
+    if (d.trackId === t.id) d.setAnalysis({ ...a, bpm: u.bpm, grid: u.grid });
   } catch {
-    /* keep grid 0: SYNC then matches tempo, phase as before */
+    log(`„${t.name}“ konnte nicht analysiert werden`);
   }
 }
 
@@ -290,11 +290,13 @@ export async function loadTrackId(dk: DeckId, id: number) {
 }
 
 export async function addAndLoad(dk: DeckId, file: File) {
-  try {
-    await loadToDeck(dk, await addFile(file));
-  } catch {
-    log(`Nicht unterstützt: ${file.name}`);
-  }
+  if (!isAudio(file)) return log(`Nicht unterstützt: ${file.name}`);
+  const path = desktopApi()?.trackPath?.(file);
+  const [added] = await importFiles([{ file, folder: "" }]);
+  const t =
+    added ??
+    useStore.getState().tracks.find((x) => (path ? x.path === path : x.name === stem(file.name) && x.size === file.size));
+  if (t) await loadToDeck(dk, t);
 }
 
 /** Browse the library from a controller or the arrow keys. */

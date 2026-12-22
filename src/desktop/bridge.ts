@@ -20,6 +20,8 @@ export interface DesktopApi {
   recReveal?(file: string): Promise<boolean>;
   /** Where a dropped/picked file lives on the PC (null if unknown). */
   trackPath?(file: File): string | null;
+  /** Local address that streams a track from disk (null if it is gone; missing in older versions). */
+  trackUrl?(path: string): Promise<string | null>;
   /** Read a library track from its place on the PC (null if it is gone). */
   trackRead?(path: string): Promise<Uint8Array | null>;
 }
