@@ -4,7 +4,10 @@ import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 export interface Track {
   id: number;
   name: string;
-  blob: Blob;
+  /** Copy of the file (browser, and tracks added before 1.1.1). Desktop: missing, see `path`. */
+  blob?: Blob;
+  /** Where the file lives on the PC (desktop app): only the location is stored. */
+  path?: string;
   bpm: number;
   /** Seconds to the first beat (beat grid); missing in tracks added before 1.0.8. */
   grid?: number;

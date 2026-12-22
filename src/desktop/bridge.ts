@@ -18,6 +18,10 @@ export interface DesktopApi {
   recWrite?(id: number, data: Uint8Array): Promise<boolean>;
   recClose?(id: number): Promise<string | null>;
   recReveal?(file: string): Promise<boolean>;
+  /** Where a dropped/picked file lives on the PC (null if unknown). */
+  trackPath?(file: File): string | null;
+  /** Read a library track from its place on the PC (null if it is gone). */
+  trackRead?(path: string): Promise<Uint8Array | null>;
 }
 
 export function desktopApi(): DesktopApi | null {

@@ -1,3 +1,4 @@
+import { desktopApi } from "@/desktop/bridge";
 import { analyzeBuffer } from "@/audio/analysis";
 import { decks } from "@/audio/decks";
 import { ctx } from "@/audio/engine";
@@ -117,11 +118,33 @@ export const fromFolderInput = (files: FileList | null, into = ""): Incoming[] =
     });
 
 /** Import many files, skipping ones already in the same folder. Shows progress. */
-export async function importFiles(items: Incoming[]) {
+export async function importFiles(input: Incoming[]) {
+  let items = input;
+  // Tracks stored as a copy (older versions) become path-only when their file is imported again.
+  let freed = 0;
+  const api = desktopApi();
+  const rest: Incoming[] = [];
+  for (const i of items) {
+    const path = api?.trackPath?.(i.file);
+    const old = path
+      ? useStore.getState().tracks.find((t) => t.blob && !t.path && stem(t.name) === stem(i.file.name) && (t.size ?? t.blob.size) === i.file.size)
+      : undefined;
+    if (old && path) {
+      const { blob: _drop, ...keep } = old;
+      await putTrack({ ...keep, path, size: i.file.size, folder: i.folder || old.folder || "" });
+      freed++;
+    } else rest.push(i);
+  }
+  if (freed) {
+    await refreshLibrary();
+    log(`${freed} Tracks: Kopie gelöscht, es wird nur noch der Speicherort gemerkt`);
+  }
+  items = rest;
   const have = new Set(useStore.getState().tracks.map((t) => `${t.folder ?? ""}|${stem(t.name)}|${t.size ?? ""}`));
   const todo = items.filter((i) => !have.has(`${i.folder}|${stem(i.file.name)}|${i.file.size}`));
   const skipped = items.length - todo.length;
   if (!todo.length) {
+    if (freed) return;
     log(skipped ? `Schon in der Bibliothek (${skipped})` : "Keine Audiodateien gefunden");
     return;
   }
@@ -165,6 +188,14 @@ export async function removeFolder(path: string) {
   log(`Ordner entfernt: ${path}`);
 }
 
+/** The audio data of a library track: the stored copy, or the file read from its place on the PC. */
+export async function trackBlob(t: Track): Promise<Blob> {
+  if (t.blob) return t.blob;
+  const data = t.path ? await desktopApi()?.trackRead?.(t.path) : null;
+  if (!data) throw new Error(`Datei nicht gefunden: ${t.path ?? t.name}`);
+  return new Blob([data as BlobPart]);
+}
+
 /** Decode, analyse (worker) and store one audio file. */
 export async function addFile(file: File, folder = "", refresh = true): Promise<Track> {
   log(`Analysiere ${file.name} …`);
@@ -172,9 +203,11 @@ export async function addFile(file: File, folder = "", refresh = true): Promise<
   try {
     const buf = await ctx.decodeAudioData(await file.arrayBuffer());
     const a = await analyzeBuffer(buf);
+    const path = desktopApi()?.trackPath?.(file) ?? undefined;
     const t = await addTrack({
       name: file.name.replace(/\.[^.]+$/, ""),
-      blob: file,
+      // Desktop: remember only where the file is; browser: keep a copy.
+      ...(path ? { path } : { blob: file }),
       bpm: a.bpm,
       grid: a.grid,
       detail: a.detail,
@@ -207,7 +240,14 @@ export async function removeTrack(t: Track) {
 export async function loadToDeck(dk: DeckId, t: Track) {
   const d = decks[dk];
   if (d.playing && !(await askConfirm(`Deck ${dk} spielt gerade. Trotzdem laden?`, "Laden"))) return;
-  d.loadTrack(t);
+  let blob: Blob;
+  try {
+    blob = await trackBlob(t);
+  } catch (err) {
+    log(err instanceof Error ? err.message : String(err));
+    return;
+  }
+  d.loadTrack({ ...t, blob });
   log(`Deck ${dk}: ${t.name}`);
   if (t.grid === undefined || !t.detail) void upgradeTrack(dk, t);
 }
@@ -227,7 +267,7 @@ export async function saveCues(dk: DeckId) {
 /** Tracks from older versions lack beat grid / zoom waveform: work them out once, in the background. */
 async function upgradeTrack(dk: DeckId, t: Track) {
   try {
-    const a = await analyzeBuffer(await ctx.decodeAudioData(await t.blob.arrayBuffer()));
+    const a = await analyzeBuffer(await ctx.decodeAudioData(await (await trackBlob(t)).arrayBuffer()));
     const cur = useStore.getState().tracks.find((x) => x.id === t.id) ?? t;
     const u = { ...cur, grid: cur.grid ?? a.grid, detail: a.detail };
     await updateTrack(u);

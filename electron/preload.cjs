@@ -2,7 +2,7 @@
  * The only bridge between the page and the desktop shell (contextIsolation is on).
  * Read in the app through src/desktop/bridge.ts.
  */
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 contextBridge.exposeInMainWorld("webdjDesktop", {
   getVersion: () => ipcRenderer.invoke("desktop:version"),
@@ -17,4 +17,12 @@ contextBridge.exposeInMainWorld("webdjDesktop", {
   recWrite: (id, data) => ipcRenderer.invoke("rec:write", id, data),
   recClose: (id) => ipcRenderer.invoke("rec:close", id),
   recReveal: (file) => ipcRenderer.invoke("rec:reveal", file),
+  trackPath: (file) => {
+    try {
+      return webUtils.getPathForFile(file) || null;
+    } catch {
+      return null;
+    }
+  },
+  trackRead: (file) => ipcRenderer.invoke("track:read", file),
 });
