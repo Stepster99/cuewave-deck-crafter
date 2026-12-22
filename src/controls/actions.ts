@@ -113,7 +113,7 @@ const button = (dk: DeckId, k: (typeof BTN_KEYS)[number]): Action => (v) => {
     case "loop1": d.setLoop(1); break;
     case "loop4": d.setLoop(4); break;
     case "loop8": d.setLoop(8); break;
-    case "loopoff": d.loop = null; break;
+    case "loopoff": d.exitLoop(); break;
     case "load": libLoad(dk); break;
     case "echoToggle": setCtl(`${dk}.echo`, echoOn(dk) ? 0 : ECHO_ON); break;
     case "vinyl":
