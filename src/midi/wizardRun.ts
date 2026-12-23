@@ -6,9 +6,27 @@ import { exitDemo, ledTest, midiHooks, setTestProfile, storeProfile } from "./mi
 import { PRESETS } from "./presets";
 import { downloadJson } from "./storage";
 import {
-  applyHit, clearStep, detect, fallbackHit, genericSteps, isShiftMsg, keyText, ledKeys, newState, profileOf,
-  progress, sameAsUnshifted, seek, skipStep, stateFromProfile, toPreset,
-  type Buf, type Conflict, type Hit, type Step, type WizardState,
+  applyHit,
+  clearStep,
+  detect,
+  fallbackHit,
+  genericSteps,
+  isShiftMsg,
+  keyText,
+  ledKeys,
+  newState,
+  profileOf,
+  progress,
+  sameAsUnshifted,
+  seek,
+  skipStep,
+  stateFromProfile,
+  toPreset,
+  type Buf,
+  type Conflict,
+  type Hit,
+  type Step,
+  type WizardState,
 } from "./wizard";
 
 export interface Template {
@@ -28,10 +46,11 @@ const GENERIC: Template = {
 };
 /** Presets that bring a step list, plus the generic one. */
 export const TEMPLATES: Template[] = [
-  ...PRESETS.filter((p) => p.steps.length).map(({ id, name, controller, steps, map, shift, ledFeedback }): Template =>
-    Object.keys(map).length
-      ? { id, name, controller, steps, profile: { map, shift, ledFeedback } }
-      : { id, name, controller, steps },
+  ...PRESETS.filter((p) => p.steps.length).map(
+    ({ id, name, controller, steps, map, shift, ledFeedback }): Template =>
+      Object.keys(map).length
+        ? { id, name, controller, steps, profile: { map, shift, ledFeedback } }
+        : { id, name, controller, steps },
   ),
   GENERIC,
 ];
@@ -84,9 +103,23 @@ interface WizUi {
 
 const first = TEMPLATES[0] ?? GENERIC;
 export const useWizard = create<WizUi>(() => ({
-  open: false, stage: "setup", tpl: first, st: newState(first.id), resume: null, live: "", got: 0,
-  flash: false, conflict: null, same: null, demo: null, quiet: false, ledRunning: false, ledDone: 0, ledOuts: null,
-  saved: false, hit: null,
+  open: false,
+  stage: "setup",
+  tpl: first,
+  st: newState(first.id),
+  resume: null,
+  live: "",
+  got: 0,
+  flash: false,
+  conflict: null,
+  same: null,
+  demo: null,
+  quiet: false,
+  ledRunning: false,
+  ledDone: 0,
+  ledOuts: null,
+  saved: false,
+  hit: null,
 }));
 const set = useWizard.setState;
 const get = useWizard.getState;
@@ -115,7 +148,13 @@ function persist() {
 }
 function savedFor(id: string) {
   const s = readSaved()[id];
-  const ok = s && s.st && typeof s.st.index === "number" && s.st.results && s.st.map && Array.isArray(s.st.shift);
+  const ok =
+    s &&
+    s.st &&
+    typeof s.st.index === "number" &&
+    s.st.results &&
+    s.st.map &&
+    Array.isArray(s.st.shift);
   return ok && Object.keys(s.st.results).length ? s : null;
 }
 
@@ -151,7 +190,10 @@ const current = () => get().tpl.steps[get().st.index];
 function goto(index: number) {
   const { tpl, st } = get();
   if (index >= tpl.steps.length) {
-    set({ st: { ...st, index: tpl.steps.length }, stage: ledKeys(st.map).length && st.ledFeedback === null ? "led" : "summary" });
+    set({
+      st: { ...st, index: tpl.steps.length },
+      stage: ledKeys(st.map).length && st.ledFeedback === null ? "led" : "summary",
+    });
   } else set({ st: { ...st, index }, stage: "steps" });
   persist();
   enter();
@@ -229,7 +271,14 @@ midiHooks.hit = (msg, ctl) => {
 export function openWizard() {
   if (useStore.getState().learn) useStore.setState({ learn: false, learnTarget: null });
   const { tpl } = get();
-  set({ open: true, stage: "setup", resume: savedFor(tpl.id), saved: false, ledOuts: null, demo: null });
+  set({
+    open: true,
+    stage: "setup",
+    resume: savedFor(tpl.id),
+    saved: false,
+    ledOuts: null,
+    demo: null,
+  });
 }
 
 export function closeWizard() {
@@ -273,7 +322,11 @@ export function skip() {
 
 export function back() {
   const { st, tpl, stage } = get();
-  goto(stage === "steps" ? seek(st, tpl.steps, st.index, -1) : seek(st, tpl.steps, tpl.steps.length, -1));
+  goto(
+    stage === "steps"
+      ? seek(st, tpl.steps, st.index, -1)
+      : seek(st, tpl.steps, tpl.steps.length, -1),
+  );
 }
 
 /** Clears the current step's assignment and listens again. */

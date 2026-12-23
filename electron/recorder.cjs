@@ -24,7 +24,10 @@ function patchWav(s) {
   fs.writeSync(s.fd, b, 0, 4, 40);
 }
 
-const safeName = (n) => String(n).replace(/[^\w.-]+/g, "_").slice(0, 80);
+const safeName = (n) =>
+  String(n)
+    .replace(/[^\w.-]+/g, "_")
+    .slice(0, 80);
 
 function open(app, format, name, header) {
   if (format !== "wav" && format !== "mp3") throw new Error("Format");
@@ -64,7 +67,9 @@ function closeAll() {
 
 /** Wires the IPC channels; own(event) restricts them to the app's own page. */
 function registerRecorder({ app, ipcMain, shell, own }) {
-  ipcMain.handle("rec:open", (e, format, name, header) => (own(e) ? open(app, format, name, header) : null));
+  ipcMain.handle("rec:open", (e, format, name, header) =>
+    own(e) ? open(app, format, name, header) : null,
+  );
   ipcMain.handle("rec:write", (e, id, data) => (own(e) ? write(id, data) : false));
   ipcMain.handle("rec:close", (e, id) => (own(e) ? close(id) : null));
   ipcMain.handle("rec:reveal", (e, file) => {

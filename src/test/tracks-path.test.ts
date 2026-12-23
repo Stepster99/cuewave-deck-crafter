@@ -13,7 +13,11 @@ const { readTrack, trackUrl, trackFile } = require("../../electron/tracks.cjs") 
   trackFile: (p: string) => string | null | undefined;
 };
 const { createStaticServer } = require("../../electron/static-server.cjs") as {
-  createStaticServer: (root: string, host: string, trackFile: (p: string) => string | null | undefined) => http.Server;
+  createStaticServer: (
+    root: string,
+    host: string,
+    trackFile: (p: string) => string | null | undefined,
+  ) => http.Server;
 };
 
 describe("desktop: tracks are read from their place on the PC", () => {
@@ -42,7 +46,10 @@ describe("desktop: tracks are read from their place on the PC", () => {
     await new Promise((ok) => probe.once("listening", ok));
     const { port } = probe.address() as AddressInfo;
     await new Promise((ok) => probe.close(ok));
-    const server = createStaticServer(dir, `127.0.0.1:${port}`, trackFile).listen(port, "127.0.0.1");
+    const server = createStaticServer(dir, `127.0.0.1:${port}`, trackFile).listen(
+      port,
+      "127.0.0.1",
+    );
     await new Promise((ok) => server.once("listening", ok));
     const get = (p: string, headers: Record<string, string> = {}) =>
       new Promise<{ status: number; type: string; body: string }>((ok, err) =>
@@ -50,7 +57,9 @@ describe("desktop: tracks are read from their place on the PC", () => {
           .get({ host: "127.0.0.1", port, path: p, headers }, (r) => {
             let body = "";
             r.on("data", (c) => (body += c));
-            r.on("end", () => ok({ status: r.statusCode ?? 0, type: r.headers["content-type"] ?? "", body }));
+            r.on("end", () =>
+              ok({ status: r.statusCode ?? 0, type: r.headers["content-type"] ?? "", body }),
+            );
           })
           .on("error", err),
       );

@@ -31,7 +31,8 @@ async function echoOut() {
   useStore.setState({ echoOut: true });
   if (!decks[into].playing) decks[into].start();
   // Glide the crossfader over to the other deck in about 16 beats.
-  const from = xfPos, to = into === "B" ? 1 : 0;
+  const from = xfPos,
+    to = into === "B" ? 1 : 0;
   const ms = Math.min(15000, Math.max(4000, decks[out].beatLen() * 16000));
   const t0 = performance.now();
   clearInterval(glide);
@@ -54,7 +55,8 @@ export function setPitchRange(pct: number) {
   setPitchLimits(pct);
   localStorage.setItem("webdj-pitch-range", String(pct));
   useStore.setState({ pitchRange: pct });
-  for (const dk of DECK_IDS) setCtl(`${dk}.pitch`, Math.max(-pct, Math.min(pct, ctlNow(`${dk}.pitch`))));
+  for (const dk of DECK_IDS)
+    setCtl(`${dk}.pitch`, Math.max(-pct, Math.min(pct, ctlNow(`${dk}.pitch`))));
 }
 export function setQuantize(on: boolean) {
   Deck.quantize = on;
@@ -75,83 +77,135 @@ function applyXfade(v: number) {
 
 const AXES = ["vol", "gain", "hi", "mid", "lo", "echo", "pitch", "filter", "jog"] as const;
 
-const axis = (dk: DeckId, k: (typeof AXES)[number]): Action => (v) => {
-  const d = decks[dk];
-  switch (k) {
-    case "vol": d.setVolume(v); break;
-    case "gain": d.setGain(v); break;
-    case "hi": case "mid": case "lo": d.setEq(k, v); break;
-    case "echo": d.setEcho(v); break;
-    case "pitch": d.setPitch(v); break;
-    case "filter": d.setFilter(v); break;
-    case "jog": d.jogV = v; break;
-  }
-};
+const axis =
+  (dk: DeckId, k: (typeof AXES)[number]): Action =>
+  (v) => {
+    const d = decks[dk];
+    switch (k) {
+      case "vol":
+        d.setVolume(v);
+        break;
+      case "gain":
+        d.setGain(v);
+        break;
+      case "hi":
+      case "mid":
+      case "lo":
+        d.setEq(k, v);
+        break;
+      case "echo":
+        d.setEcho(v);
+        break;
+      case "pitch":
+        d.setPitch(v);
+        break;
+      case "filter":
+        d.setFilter(v);
+        break;
+      case "jog":
+        d.jogV = v;
+        break;
+    }
+  };
 
-const button = (dk: DeckId, k: (typeof BTN_KEYS)[number]): Action => (v) => {
-  const d = decks[dk];
-  const m = modes[dk];
-  const down = v > 0;
-  if (k === "cue") {
-    d.cue(down);
-    return;
-  }
-  if (k === "jogTouch") {
-    m.touch = down;
-    d.scratch = m.vinyl && down;
-    return;
-  }
-  if (!down) return;
-  switch (k) {
-    case "play": d.toggle(); break;
-    case "sync": {
-      const o = decks[otherDeck(dk)];
-      if (!d.bpm || !o.bpm) return;
-      setCtl(`${dk}.pitch`, syncPitch(d.bpm, o.bpm * o.rate, useStore.getState().pitchRange)); // tempo
-      if (o.playing && d.playing) // beat phase
-        d.seek(d.pos() + phaseShift(d.pos(), d.beatLen(), o.pos(), o.beatLen(), d.grid, o.grid));
-      break;
+const button =
+  (dk: DeckId, k: (typeof BTN_KEYS)[number]): Action =>
+  (v) => {
+    const d = decks[dk];
+    const m = modes[dk];
+    const down = v > 0;
+    if (k === "cue") {
+      d.cue(down);
+      return;
     }
-    case "keylock": d.setKeylock(!d.keylock); break;
-    case "pfl": d.setPfl(!d.pfl); break;
-    case "nudgeP": d.nudge(1); break;
-    case "nudgeM": d.nudge(-1); break;
-    case "hcdel": d.hcDel = true; break;
-    case "loop1": d.setLoop(1); break;
-    case "loop4": d.setLoop(4); break;
-    case "loop8": d.setLoop(8); break;
-    case "loopoff": d.exitLoop(); break;
-    case "load": libLoad(dk); break;
-    case "echoToggle": setCtl(`${dk}.echo`, echoOn(dk) ? 0 : ECHO_ON); break;
-    case "vinyl":
-      m.vinyl = !m.vinyl;
-      d.scratch = m.vinyl && m.touch;
-      break;
-    case "padMode": m.padMode = m.padMode === "hotcue" ? "loops" : "hotcue"; break;
-    case "acapella": case "instru": {
-      const r = toggleKill(m.kill, k, { lo: ctlNow(`${dk}.lo`), mid: ctlNow(`${dk}.mid`) });
-      m.kill = r.kill;
-      setCtl(`${dk}.lo`, r.lo);
-      setCtl(`${dk}.mid`, r.mid);
-      break;
+    if (k === "jogTouch") {
+      m.touch = down;
+      d.scratch = m.vinyl && down;
+      return;
     }
-    case "stutter": // back to the cue point and keep playing
-      d.seek(d.cuePt);
-      d.start();
-      break;
-    case "toStart": d.seek(0); break;
-    default: {
-      const n = Number(k.slice(-1)) - 1;
-      if (k.startsWith("hcdel")) {
-        d.hot[n] = null;
-        d.onCues?.();
+    if (!down) return;
+    switch (k) {
+      case "play":
+        d.toggle();
+        break;
+      case "sync": {
+        const o = decks[otherDeck(dk)];
+        if (!d.bpm || !o.bpm) return;
+        setCtl(`${dk}.pitch`, syncPitch(d.bpm, o.bpm * o.rate, useStore.getState().pitchRange)); // tempo
+        if (o.playing && d.playing)
+          // beat phase
+          d.seek(d.pos() + phaseShift(d.pos(), d.beatLen(), o.pos(), o.beatLen(), d.grid, o.grid));
+        break;
       }
-      else if (k.startsWith("pad")) // pad mode kept by the app: HOT CUE or LOOPS
-        actions[`${dk}.${m.padMode === "hotcue" ? `hc${n + 1}` : (PAD_LOOPS[n] ?? "loopoff")}`]?.(1);
-      else d.hotcue(n);
+      case "keylock":
+        d.setKeylock(!d.keylock);
+        break;
+      case "pfl":
+        d.setPfl(!d.pfl);
+        break;
+      case "nudgeP":
+        d.nudge(1);
+        break;
+      case "nudgeM":
+        d.nudge(-1);
+        break;
+      case "hcdel":
+        d.hcDel = true;
+        break;
+      case "loop1":
+        d.setLoop(1);
+        break;
+      case "loop4":
+        d.setLoop(4);
+        break;
+      case "loop8":
+        d.setLoop(8);
+        break;
+      case "loopoff":
+        d.exitLoop();
+        break;
+      case "load":
+        libLoad(dk);
+        break;
+      case "echoToggle":
+        setCtl(`${dk}.echo`, echoOn(dk) ? 0 : ECHO_ON);
+        break;
+      case "vinyl":
+        m.vinyl = !m.vinyl;
+        d.scratch = m.vinyl && m.touch;
+        break;
+      case "padMode":
+        m.padMode = m.padMode === "hotcue" ? "loops" : "hotcue";
+        break;
+      case "acapella":
+      case "instru": {
+        const r = toggleKill(m.kill, k, { lo: ctlNow(`${dk}.lo`), mid: ctlNow(`${dk}.mid`) });
+        m.kill = r.kill;
+        setCtl(`${dk}.lo`, r.lo);
+        setCtl(`${dk}.mid`, r.mid);
+        break;
+      }
+      case "stutter": // back to the cue point and keep playing
+        d.seek(d.cuePt);
+        d.start();
+        break;
+      case "toStart":
+        d.seek(0);
+        break;
+      default: {
+        const n = Number(k.slice(-1)) - 1;
+        if (k.startsWith("hcdel")) {
+          d.hot[n] = null;
+          d.onCues?.();
+        } else if (k.startsWith("pad"))
+          // pad mode kept by the app: HOT CUE or LOOPS
+          actions[`${dk}.${m.padMode === "hotcue" ? `hc${n + 1}` : (PAD_LOOPS[n] ?? "loopoff")}`]?.(
+            1,
+          );
+        else d.hotcue(n);
+      }
     }
-  }
-};
+  };
 
 export const actions: Record<string, Action> = {
   xfader: (v) => {
@@ -161,18 +215,25 @@ export const actions: Record<string, Action> = {
   master: setMasterVolume,
   hpvol: setHeadphoneVolume,
   cuemix: setCueMix,
-  "lib.up": (d) => { if (d > 0) libMove(-1); },
-  "lib.down": (d) => { if (d > 0) libMove(1); },
+  "lib.up": (d) => {
+    if (d > 0) libMove(-1);
+  },
+  "lib.down": (d) => {
+    if (d > 0) libMove(1);
+  },
   "lib.scroll": (v) => libMove(v), // relative encoder
-  fadefx: (v) => { // Echo-Out: current deck rings out with echo, crossfader moves to the other deck
+  fadefx: (v) => {
+    // Echo-Out: current deck rings out with echo, crossfader moves to the other deck
     if (v > 0) void echoOut();
   },
-  filterlow: (v) => { // the controller's filter knob drives EQ low instead (see midi.ts)
+  filterlow: (v) => {
+    // the controller's filter knob drives EQ low instead (see midi.ts)
     if (v <= 0) return;
     modes.filterLow = !modes.filterLow;
     for (const dk of DECK_IDS) setCtl(modes.filterLow ? `${dk}.filter` : `${dk}.lo`, 0);
   },
-  vinyl: (v) => { // scratch mode for both platters
+  vinyl: (v) => {
+    // scratch mode for both platters
     if (v <= 0) return;
     const on = !(modes.A.vinyl && modes.B.vinyl);
     for (const dk of DECK_IDS) {

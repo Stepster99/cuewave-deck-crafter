@@ -6,7 +6,7 @@ const NOTES = ["C", "Des", "D", "Es", "E", "F", "Fis", "G", "As", "A", "B", "H"]
 /** Pitch class (0 = C) and mode → Camelot. Neighbours on the wheel are a fifth apart. */
 export function camelot(pc: number, minor: boolean) {
   const major = minor ? (pc + 3) % 12 : pc;
-  return `${(((major * 7) % 12) + 7) % 12 + 1}${minor ? "A" : "B"}`;
+  return `${((((major * 7) % 12) + 7) % 12) + 1}${minor ? "A" : "B"}`;
 }
 
 const NAMES = new Map<string, string>();
@@ -17,7 +17,8 @@ NOTES.forEach((n, pc) => {
 export const keyName = (k: string) => NAMES.get(k) ?? "";
 
 /** Sorts 1A, 1B, 2A … 12B; unknown keys last. */
-export const keyOrder = (k: string | undefined) => (k ? parseInt(k, 10) * 2 + (k.endsWith("B") ? 1 : 0) : 99);
+export const keyOrder = (k: string | undefined) =>
+  k ? parseInt(k, 10) * 2 + (k.endsWith("B") ? 1 : 0) : 99;
 
 /** Harmonic mixing: same key, relative major/minor, or one step around the wheel. */
 export function keysMatch(a: string | undefined, b: string | undefined) {

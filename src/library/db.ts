@@ -38,7 +38,8 @@ interface StoredWaves {
   peaks: Uint8Array;
   detail?: Uint8Array;
 }
-export const packWave = (p: Float32Array) => Uint8Array.from(p, (v) => Math.round(Math.min(1, Math.max(0, v)) * 255));
+export const packWave = (p: Float32Array) =>
+  Uint8Array.from(p, (v) => Math.round(Math.min(1, Math.max(0, v)) * 255));
 export const unpackWave = (p: Uint8Array) => Float32Array.from(p, (v) => v / 255);
 const pack = (id: number, w: Waves): StoredWaves => ({
   id,
@@ -62,7 +63,8 @@ const db = () =>
       let c = await tx.objectStore("tracks").openCursor();
       while (c) {
         const { peaks, detail, ...t } = c.value as Track & Partial<Waves>;
-        if (peaks) await tx.objectStore("waves").put(pack(t.id, { peaks, ...(detail ? { detail } : {}) }));
+        if (peaks)
+          await tx.objectStore("waves").put(pack(t.id, { peaks, ...(detail ? { detail } : {}) }));
         await c.update(t);
         c = await c.continue();
       }
@@ -87,7 +89,9 @@ export async function putTracks(ts: Track[]) {
 
 export async function deleteTracks(ids: number[]) {
   const tx = (await db()).transaction(["tracks", "waves"], "readwrite");
-  await Promise.all(ids.flatMap((id) => [tx.objectStore("tracks").delete(id), tx.objectStore("waves").delete(id)]));
+  await Promise.all(
+    ids.flatMap((id) => [tx.objectStore("tracks").delete(id), tx.objectStore("waves").delete(id)]),
+  );
   await tx.done;
 }
 
@@ -95,5 +99,7 @@ export const putWaves = async (id: number, w: Waves) => (await db()).put("waves"
 
 export async function getWaves(id: number): Promise<Waves | null> {
   const w = await (await db()).get("waves", id);
-  return w ? { peaks: unpackWave(w.peaks), ...(w.detail ? { detail: unpackWave(w.detail) } : {}) } : null;
+  return w
+    ? { peaks: unpackWave(w.peaks), ...(w.detail ? { detail: unpackWave(w.detail) } : {}) }
+    : null;
 }

@@ -34,5 +34,7 @@ function Index() {
   // Until the page is live, render only an empty boundary: that is exactly what the server page
   // and the static shell (dist/client/_shell.html, used by the desktop app) contain here.
   const hydrated = useHydrated();
-  return <Suspense fallback={hydrated ? <Loading /> : null}>{hydrated ? <DjApp /> : null}</Suspense>;
+  return (
+    <Suspense fallback={hydrated ? <Loading /> : null}>{hydrated ? <DjApp /> : null}</Suspense>
+  );
 }

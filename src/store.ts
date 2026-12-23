@@ -60,7 +60,8 @@ export interface UiState {
 const emptyDeck: DeckMeta = { title: "", bpm: 0, key: "", duration: 0 };
 
 const pitchRange = (() => {
-  const v = typeof localStorage !== "undefined" ? Number(localStorage.getItem("webdj-pitch-range")) : 8;
+  const v =
+    typeof localStorage !== "undefined" ? Number(localStorage.getItem("webdj-pitch-range")) : 8;
   return PITCH_RANGES.find((r) => r === v) ?? 8;
 })();
 setPitchLimits(pitchRange);
@@ -93,7 +94,10 @@ export const useStore = create<UiState>(() => ({
     const c = typeof localStorage !== "undefined" ? localStorage.getItem("webdj-xfcurve") : null;
     return c === "normal" || c === "cut" ? c : "soft";
   })(),
-  recFormat: typeof localStorage !== "undefined" && localStorage.getItem("webdj-rec-format") === "mp3" ? "mp3" : "wav",
+  recFormat:
+    typeof localStorage !== "undefined" && localStorage.getItem("webdj-rec-format") === "mp3"
+      ? "mp3"
+      : "wav",
   recStart: null,
   lastRecording: null,
   outputs: [],

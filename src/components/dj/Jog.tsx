@@ -7,7 +7,10 @@ import { useFrame } from "./useFrame";
 
 const angleAt = (e: PointerEvent<HTMLDivElement>) => {
   const r = e.currentTarget.getBoundingClientRect();
-  return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
+  return (
+    (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) /
+    Math.PI
+  );
 };
 
 /** Jog wheel: turn to scrub while paused, to bend the tempo while playing. */

@@ -6,8 +6,20 @@ import { modes } from "@/controls/modes";
 import { askConfirm, log, logSoon, useStore } from "@/store";
 import { ledState } from "./leds";
 import {
-  absValue, assign, learnMode, ledMessage, lookup, msbKeyOf, parseMidi, relTicks, sanitizeProfile, SHIFT, value14,
-  type MapEntry, type MidiMsg, type Profile,
+  absValue,
+  assign,
+  learnMode,
+  ledMessage,
+  lookup,
+  msbKeyOf,
+  parseMidi,
+  relTicks,
+  sanitizeProfile,
+  SHIFT,
+  value14,
+  type MapEntry,
+  type MidiMsg,
+  type Profile,
 } from "./mapping";
 import { PRESETS } from "./presets";
 import { downloadJson, loadProfile, saveProfile } from "./storage";
@@ -97,7 +109,10 @@ export async function clearMap() {
 export async function applyPreset(id: string) {
   const p = PRESETS.find((x) => x.id === id);
   if (!p) return;
-  if (count() && !(await askConfirm(`Vorlage „${p.name}“ laden und aktuelle Zuweisungen ersetzen?`, "Laden")))
+  if (
+    count() &&
+    !(await askConfirm(`Vorlage „${p.name}“ laden und aktuelle Zuweisungen ersetzen?`, "Laden"))
+  )
     return;
   setProfile({ map: { ...p.map }, shift: [...p.shift], ledFeedback: p.ledFeedback });
   log(`Vorlage geladen: ${p.name} (${count()} Zuweisungen)`);
@@ -130,8 +145,12 @@ function run(entry: MapEntry, val: number) {
 export function handleMidi(data: ArrayLike<number>) {
   if (data[0] === 0xf0) {
     // SysEx (e.g. the controller's answer to the identity request): shown only, never mapped.
-    const hex = Array.from({ length: Math.min(data.length, 16) }, (_, i) => (data[i] ?? 0).toString(16).padStart(2, "0"));
-    log(`MIDI SysEx empfangen (${data.length} Bytes): ${hex.join(" ")}${data.length > 16 ? " …" : ""}`);
+    const hex = Array.from({ length: Math.min(data.length, 16) }, (_, i) =>
+      (data[i] ?? 0).toString(16).padStart(2, "0"),
+    );
+    log(
+      `MIDI SysEx empfangen (${data.length} Bytes): ${hex.join(" ")}${data.length > 16 ? " …" : ""}`,
+    );
     return;
   }
   const msg = parseMidi(data);
@@ -229,7 +248,9 @@ export async function initMidi() {
   }
   try {
     // SysEx is needed to end the demo mode of Numark controllers; without it everything else still works.
-    access = await navigator.requestMIDIAccess({ sysex: true }).catch(() => navigator.requestMIDIAccess({ sysex: false }));
+    access = await navigator
+      .requestMIDIAccess({ sysex: true })
+      .catch(() => navigator.requestMIDIAccess({ sysex: false }));
   } catch {
     log("MIDI-Zugriff verweigert");
     return;
@@ -297,7 +318,11 @@ export function exitDemo(): { outs: number; sysex: boolean } {
   const outs = midiOuts();
   const sysex = !!access?.sysexEnabled;
   if (sysex && outs.length) wake(outs);
-  log(sysex ? `Demo-Modus beenden: an ${outs.length} MIDI-Ausgang/Ausgänge gesendet` : "Demo-Modus beenden: SysEx ist nicht erlaubt");
+  log(
+    sysex
+      ? `Demo-Modus beenden: an ${outs.length} MIDI-Ausgang/Ausgänge gesendet`
+      : "Demo-Modus beenden: SysEx ist nicht erlaubt",
+  );
   return { outs: outs.length, sysex };
 }
 

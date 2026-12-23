@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Status = { state: string; version?: string; percent?: number };
 type Updater = { start(): void; check(): Promise<Status>; status(): Status };
-const { createUpdater, CHECK_EVERY_MS } = createRequire(import.meta.url)("../../electron/updater.cjs") as {
+const { createUpdater, CHECK_EVERY_MS } = createRequire(import.meta.url)(
+  "../../electron/updater.cjs",
+) as {
   createUpdater(deps: Record<string, unknown>): Updater;
   CHECK_EVERY_MS: number;
 };
@@ -17,7 +19,11 @@ function setup(answer = 1, enabled = true) {
     checkForUpdates: vi.fn(async () => null),
     quitAndInstall: vi.fn(),
   });
-  const dialog = { showMessageBox: vi.fn(async (_options: { message: string; buttons: string[] }) => ({ response: answer })) };
+  const dialog = {
+    showMessageBox: vi.fn(async (_options: { message: string; buttons: string[] }) => ({
+      response: answer,
+    })),
+  };
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
   const sent: Status[] = [];
   const updater = createUpdater({
@@ -53,7 +59,9 @@ describe("Desktop-Updates", () => {
     autoUpdater.emit("update-downloaded", { version: "1.2.0" });
     await vi.advanceTimersByTimeAsync(0);
     const options = dialog.showMessageBox.mock.calls[0]?.[0];
-    expect(options?.message).toBe("Update auf Version 1.2.0 ist bereit. Jetzt neu starten und installieren?");
+    expect(options?.message).toBe(
+      "Update auf Version 1.2.0 ist bereit. Jetzt neu starten und installieren?",
+    );
     expect(options?.buttons).toEqual(["Jetzt", "Später"]);
     expect(autoUpdater.quitAndInstall).toHaveBeenCalledTimes(1);
   });

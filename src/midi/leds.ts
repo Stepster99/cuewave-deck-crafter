@@ -23,7 +23,8 @@ export function ledState(): Record<string, boolean> {
     s[`${dk}.padMode`] = m.padMode === "loops";
     s[`${dk}.acapella`] = m.kill?.mode === "acapella";
     s[`${dk}.instru`] = m.kill?.mode === "instru";
-    for (let i = 0; i < 4; i++) // pads follow the pad mode the app keeps
+    for (let i = 0; i < 4; i++)
+      // pads follow the pad mode the app keeps
       s[`${dk}.pad${i + 1}`] = !!s[`${dk}.${m.padMode === "hotcue" ? `hc${i + 1}` : PAD_LOOPS[i]}`];
   }
   s["fadefx"] = echoOutRunning();

@@ -34,8 +34,7 @@ export const cueMixGains = (v: number) => ({
 export const faderGain = (v: number) => v * v;
 
 export type FilterSetting =
-  | { type: "allpass" }
-  | { type: "lowpass" | "highpass"; frequency: number; q: number };
+  { type: "allpass" } | { type: "lowpass" | "highpass"; frequency: number; q: number };
 
 /** One-knob filter: left = low-pass, right = high-pass, centre = off. */
 export function filterSetting(v: number): FilterSetting {
@@ -52,8 +51,15 @@ export const syncPitch = (ownBpm: number, targetEffectiveBpm: number, range = 8)
   clamp((targetEffectiveBpm / ownBpm - 1) * 100, -range, range);
 
 /** Seconds to shift a deck so its beat phase matches the other deck's. */
-export function phaseShift(ownPos: number, ownBeat: number, otherPos: number, otherBeat: number, ownGrid = 0, otherGrid = 0) {
-  const ph = (p: number, b: number) => ((((p % b) + b) % b) / b);
+export function phaseShift(
+  ownPos: number,
+  ownBeat: number,
+  otherPos: number,
+  otherBeat: number,
+  ownGrid = 0,
+  otherGrid = 0,
+) {
+  const ph = (p: number, b: number) => (((p % b) + b) % b) / b;
   const phO = ph(otherPos - otherGrid, otherBeat);
   const phD = ph(ownPos - ownGrid, ownBeat);
   let df = phO - phD;
@@ -70,11 +76,16 @@ export function echoOutDeck(playing: { A: boolean; B: boolean }, xf: number): "A
   return null;
 }
 
-
 /** Nearest beat to t (seconds) on a grid that starts at `grid`. */
 export const snapToBeat = (t: number, beat: number, grid = 0) =>
   beat > 0 ? Math.max(0, grid + Math.round((t - grid) / beat) * beat) : t;
 
 /** How far deck 1's beat is ahead (+) or behind (−) deck 2's, in seconds of deck 1. */
-export const beatOffset = (pos1: number, beat1: number, grid1: number, pos2: number, beat2: number, grid2: number) =>
-  -phaseShift(pos1, beat1, pos2, beat2, grid1, grid2);
+export const beatOffset = (
+  pos1: number,
+  beat1: number,
+  grid1: number,
+  pos2: number,
+  beat2: number,
+  grid2: number,
+) => -phaseShift(pos1, beat1, pos2, beat2, grid1, grid2);

@@ -14,7 +14,11 @@ export interface DesktopApi {
   checkForUpdates(): Promise<UpdateStatus>;
   onStatus(callback: (status: UpdateStatus) => void): () => void;
   /** Mix recording straight to disk (Musik/WebDJ Aufnahmen). Missing in older app versions. */
-  recOpen?(format: "wav" | "mp3", name: string, header: Uint8Array | null): Promise<{ id: number; file: string } | null>;
+  recOpen?(
+    format: "wav" | "mp3",
+    name: string,
+    header: Uint8Array | null,
+  ): Promise<{ id: number; file: string } | null>;
   recWrite?(id: number, data: Uint8Array): Promise<boolean>;
   recClose?(id: number): Promise<string | null>;
   recReveal?(file: string): Promise<boolean>;

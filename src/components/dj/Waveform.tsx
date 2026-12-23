@@ -22,7 +22,11 @@ export function Waveform({ id }: { id: DeckId }) {
 
   // The waveform itself is drawn once per track into two cached layers (colour / played);
   // every frame only copies them and draws the markers.
-  const cache = useRef<{ peaks: Float32Array; col: HTMLCanvasElement; played: HTMLCanvasElement } | null>(null);
+  const cache = useRef<{
+    peaks: Float32Array;
+    col: HTMLCanvasElement;
+    played: HTMLCanvasElement;
+  } | null>(null);
   const layers = (p: Float32Array, W: number, H: number) => {
     if (cache.current?.peaks === p) return cache.current;
     const paint = (color: string) => {

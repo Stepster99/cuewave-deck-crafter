@@ -8,7 +8,8 @@ export class MissingFile extends Error {
   }
 }
 
-const streamUrl = async (t: Track) => (!t.blob && t.path ? ((await desktopApi()?.trackUrl?.(t.path)) ?? null) : null);
+const streamUrl = async (t: Track) =>
+  !t.blob && t.path ? ((await desktopApi()?.trackUrl?.(t.path)) ?? null) : null;
 
 /** The whole file. */
 export async function trackBlob(t: Track): Promise<Blob> {
@@ -19,7 +20,8 @@ export async function trackBlob(t: Track): Promise<Blob> {
 }
 
 /** What a deck plays: desktop tracks are streamed from disk, stored copies come from the library. */
-export const trackSource = async (t: Track): Promise<string | Blob> => (await streamUrl(t)) ?? trackBlob(t);
+export const trackSource = async (t: Track): Promise<string | Blob> =>
+  (await streamUrl(t)) ?? trackBlob(t);
 
 /** Only the first `bytes` of the file (`whole` = that was all of it). */
 export async function trackStart(t: Track, bytes: number): Promise<{ blob: Blob; whole: boolean }> {

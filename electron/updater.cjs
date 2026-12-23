@@ -23,7 +23,9 @@ function createUpdater({ autoUpdater, dialog, getWindow, send, log, enabled }) {
   }
 
   function fail(error) {
-    log.error(`Update-Suche fehlgeschlagen: ${error && error.message ? error.message : String(error)}`);
+    log.error(
+      `Update-Suche fehlgeschlagen: ${error && error.message ? error.message : String(error)}`,
+    );
     set({ state: "error" });
   }
 
@@ -42,11 +44,15 @@ function createUpdater({ autoUpdater, dialog, getWindow, send, log, enabled }) {
         noLink: true,
       };
       const win = getWindow();
-      const { response } = await (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options));
+      const { response } = await (win
+        ? dialog.showMessageBox(win, options)
+        : dialog.showMessageBox(options));
       // Silent install, then start the new version again.
       if (response === 0) autoUpdater.quitAndInstall(true, true);
     } catch (error) {
-      log.error(`Update-Dialog fehlgeschlagen: ${error && error.message ? error.message : String(error)}`);
+      log.error(
+        `Update-Dialog fehlgeschlagen: ${error && error.message ? error.message : String(error)}`,
+      );
     } finally {
       asking = false;
     }
@@ -69,9 +75,15 @@ function createUpdater({ autoUpdater, dialog, getWindow, send, log, enabled }) {
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true; // "Später" → installed when the app quits
     autoUpdater.on("checking-for-update", () => set({ state: "checking" }));
-    autoUpdater.on("update-available", (info) => set({ state: "downloading", version: info.version, percent: 0 }));
+    autoUpdater.on("update-available", (info) =>
+      set({ state: "downloading", version: info.version, percent: 0 }),
+    );
     autoUpdater.on("download-progress", (p) =>
-      set({ state: "downloading", ...(status.version ? { version: status.version } : {}), percent: Math.round(p.percent || 0) }),
+      set({
+        state: "downloading",
+        ...(status.version ? { version: status.version } : {}),
+        percent: Math.round(p.percent || 0),
+      }),
     );
     autoUpdater.on("update-not-available", () => set({ state: "current" }));
     autoUpdater.on("update-downloaded", (info) => {

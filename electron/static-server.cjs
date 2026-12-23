@@ -95,9 +95,14 @@ function createStaticServer(root, host, trackFile = () => undefined) {
   return http.createServer((req, res) => {
     const site = req.headers["sec-fetch-site"];
     const navigation =
-      req.method === "GET" && req.headers["sec-fetch-mode"] === "navigate" && req.headers["sec-fetch-dest"] === "document";
+      req.method === "GET" &&
+      req.headers["sec-fetch-mode"] === "navigate" &&
+      req.headers["sec-fetch-dest"] === "document";
     // Only this app's own window may read from the local server.
-    if (req.headers.host !== host || (site && site !== "same-origin" && site !== "none" && !navigation))
+    if (
+      req.headers.host !== host ||
+      (site && site !== "same-origin" && site !== "none" && !navigation)
+    )
       return void res.writeHead(403).end();
     if (req.method !== "GET" && req.method !== "HEAD") return void res.writeHead(405).end();
     try {

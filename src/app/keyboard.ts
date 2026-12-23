@@ -1,11 +1,26 @@
 import { press } from "@/controls/actions";
 
 const KEYS: Record<string, string> = {
-  q: "A.play", w: "A.cue", e: "A.sync", r: "A.pfl",
-  "1": "A.hc1", "2": "A.hc2", "3": "A.hc3", "4": "A.hc4",
-  p: "B.play", o: "B.cue", i: "B.sync", u: "B.pfl",
-  "7": "B.hc1", "8": "B.hc2", "9": "B.hc3", "0": "B.hc4",
-  arrowup: "lib.up", arrowdown: "lib.down", arrowleft: "A.load", arrowright: "B.load",
+  q: "A.play",
+  w: "A.cue",
+  e: "A.sync",
+  r: "A.pfl",
+  "1": "A.hc1",
+  "2": "A.hc2",
+  "3": "A.hc3",
+  "4": "A.hc4",
+  p: "B.play",
+  o: "B.cue",
+  i: "B.sync",
+  u: "B.pfl",
+  "7": "B.hc1",
+  "8": "B.hc2",
+  "9": "B.hc3",
+  "0": "B.hc4",
+  arrowup: "lib.up",
+  arrowdown: "lib.down",
+  arrowleft: "A.load",
+  arrowright: "B.load",
 };
 
 const typing = (t: EventTarget | null) =>

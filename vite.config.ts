@@ -23,7 +23,11 @@ export default defineConfig({
   // .output/public (only the PWA plugin wrote to dist/client, leaving it without the app).
   // Lovable's own build uses this same layout, so dist/client is the client build everywhere.
   nitro: {
-    output: { dir: "dist", serverDir: "{{ output.dir }}/server", publicDir: "{{ output.dir }}/client" },
+    output: {
+      dir: "dist",
+      serverDir: "{{ output.dir }}/server",
+      publicDir: "{{ output.dir }}/client",
+    },
   },
   vite: {
     // No `base: "./"` here: the shell uses absolute asset URLs, and the Electron shell serves
@@ -47,7 +51,8 @@ export default defineConfig({
               handler: "NetworkFirst",
             },
             {
-              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/assets/"),
+              urlPattern: ({ url, sameOrigin }) =>
+                sameOrigin && url.pathname.startsWith("/assets/"),
               handler: "CacheFirst",
               options: { cacheName: "webdj-assets" },
             },

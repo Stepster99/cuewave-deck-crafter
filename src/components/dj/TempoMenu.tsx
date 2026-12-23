@@ -45,7 +45,12 @@ export function TempoMenu({ id, children }: { id: DeckId; children: ReactNode })
       </PopoverTrigger>
       <PopoverContent align="end" className="flex w-64 flex-col gap-2 p-3">
         <div className="flex gap-1.5">
-          <button type="button" className={cn(btn, "flex-1")} disabled={none} onClick={() => set(bpm / 2)}>
+          <button
+            type="button"
+            className={cn(btn, "flex-1")}
+            disabled={none}
+            onClick={() => set(bpm / 2)}
+          >
             ÷ 2
           </button>
           <input
@@ -60,21 +65,41 @@ export function TempoMenu({ id, children }: { id: DeckId; children: ReactNode })
             }}
             className="h-8 w-20 select-text rounded-md border border-border bg-well text-center font-mono text-sm outline-hidden focus:border-primary"
           />
-          <button type="button" className={cn(btn, "flex-1")} disabled={none} onClick={() => set(bpm * 2)}>
+          <button
+            type="button"
+            className={cn(btn, "flex-1")}
+            disabled={none}
+            onClick={() => set(bpm * 2)}
+          >
             × 2
           </button>
         </div>
         <button type="button" className={cn(btn, "h-10")} onClick={tap}>
           TAP – im Takt klicken
         </button>
-        <button type="button" className={btn} disabled={none} onClick={() => void setTempo(id, { grid: dk.pos() })}>
+        <button
+          type="button"
+          className={btn}
+          disabled={none}
+          onClick={() => void setTempo(id, { grid: dk.pos() })}
+        >
           Hier ist die „1“ (Beatgrid setzen)
         </button>
         <div className="flex gap-1.5">
-          <button type="button" className={cn(btn, "flex-1")} disabled={none} onClick={() => void setTempo(id, { grid: dk.grid - 0.01 })}>
+          <button
+            type="button"
+            className={cn(btn, "flex-1")}
+            disabled={none}
+            onClick={() => void setTempo(id, { grid: dk.grid - 0.01 })}
+          >
             ◂ Linien 10 ms
           </button>
-          <button type="button" className={cn(btn, "flex-1")} disabled={none} onClick={() => void setTempo(id, { grid: dk.grid + 0.01 })}>
+          <button
+            type="button"
+            className={cn(btn, "flex-1")}
+            disabled={none}
+            onClick={() => void setTempo(id, { grid: dk.grid + 0.01 })}
+          >
             Linien 10 ms ▸
           </button>
         </div>
@@ -89,7 +114,11 @@ export function TempoMenu({ id, children }: { id: DeckId; children: ReactNode })
               role="radio"
               aria-checked={r === range}
               onClick={() => setPitchRange(r)}
-              className={cn(btn, "flex-1", r === range && "border-primary bg-primary/20 text-primary")}
+              className={cn(
+                btn,
+                "flex-1",
+                r === range && "border-primary bg-primary/20 text-primary",
+              )}
             >
               ±{r} %
             </button>

@@ -1,10 +1,31 @@
-import { ChevronRight, Folder, FolderInput, FolderOpen, Library, Loader2, Music2, Plus, Trash2 } from "lucide-react";
+import {
+  ChevronRight,
+  Folder,
+  FolderInput,
+  FolderOpen,
+  Library,
+  Loader2,
+  Music2,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { keyName, keysMatch } from "@/audio/key";
 import { fmtTime } from "@/audio/math";
 import {
-  collectDropped, folderTree, fromFolderInput, importFiles, isAudio, loadToDeck, moveTrack, removeFolder,
-  matchDeck, removeTrack, TRACK_MIME, visible, type FolderNode,
+  collectDropped,
+  folderTree,
+  fromFolderInput,
+  importFiles,
+  isAudio,
+  loadToDeck,
+  moveTrack,
+  removeFolder,
+  matchDeck,
+  removeTrack,
+  TRACK_MIME,
+  visible,
+  type FolderNode,
 } from "@/library/library";
 import { cn } from "@/lib/utils";
 import { useStore, type LibSort } from "@/store";
@@ -30,7 +51,9 @@ async function handleDrop(e: DragEvent, into: string) {
 
 const toggleOpen = (path: string) =>
   useStore.setState((s) => ({
-    openFolders: s.openFolders.includes(path) ? s.openFolders.filter((p) => p !== path) : [...s.openFolders, path],
+    openFolders: s.openFolders.includes(path)
+      ? s.openFolders.filter((p) => p !== path)
+      : [...s.openFolders, path],
   }));
 
 function FolderRow({ node, depth }: { node: FolderNode; depth: number }) {
@@ -64,7 +87,9 @@ function FolderRow({ node, depth }: { node: FolderNode; depth: number }) {
         }}
         className={cn(
           "group flex h-6 cursor-default items-center gap-1 rounded pr-1 text-xs",
-          active ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          active
+            ? "bg-accent text-foreground"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground",
           over && "outline outline-1 outline-primary",
         )}
         style={{ paddingLeft: 4 + depth * 12 }}
@@ -77,13 +102,22 @@ function FolderRow({ node, depth }: { node: FolderNode; depth: number }) {
             e.stopPropagation();
             toggleOpen(node.path);
           }}
-          className={cn("flex size-4 shrink-0 items-center justify-center", !node.children.length && "invisible")}
+          className={cn(
+            "flex size-4 shrink-0 items-center justify-center",
+            !node.children.length && "invisible",
+          )}
         >
           <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} />
         </button>
-        {active || open ? <FolderOpen className="size-3.5 shrink-0 text-hot" /> : <Folder className="size-3.5 shrink-0 text-hot" />}
+        {active || open ? (
+          <FolderOpen className="size-3.5 shrink-0 text-hot" />
+        ) : (
+          <Folder className="size-3.5 shrink-0 text-hot" />
+        )}
         <span className="min-w-0 flex-1 truncate">{node.name}</span>
-        <span className="font-mono text-[10px] text-muted-foreground group-hover:hidden">{node.count}</span>
+        <span className="font-mono text-[10px] text-muted-foreground group-hover:hidden">
+          {node.count}
+        </span>
         <button
           type="button"
           aria-label={`Ordner ${node.name} entfernen`}
@@ -126,7 +160,9 @@ function FolderTree() {
       onDrop={(e) => void handleDrop(e, "")}
       className={cn(
         "flex h-6 cursor-default items-center gap-1.5 rounded px-1.5 text-xs font-semibold",
-        current === value ? "bg-accent" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        current === value
+          ? "bg-accent"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
       {icon}
@@ -138,7 +174,10 @@ function FolderTree() {
   return (
     <aside
       aria-label="Ordner"
-      className={cn("flex min-h-0 flex-col gap-1.5 rounded-md bg-well p-1.5", over && "outline outline-1 outline-primary")}
+      className={cn(
+        "flex min-h-0 flex-col gap-1.5 rounded-md bg-well p-1.5",
+        over && "outline outline-1 outline-primary",
+      )}
       onDragOver={(e) => {
         e.preventDefault();
         setOver(true);
@@ -150,7 +189,9 @@ function FolderTree() {
       }}
     >
       <div className="flex items-center justify-between px-1">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Ordner</span>
+        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+          Ordner
+        </span>
         <button
           type="button"
           onClick={() => dir.current?.click()}
@@ -173,8 +214,12 @@ function FolderTree() {
         />
       </div>
       <ul role="tree" aria-label="Ordner der Bibliothek" className="min-h-0 flex-1 overflow-y-auto">
-        <li>{top("Alle Tracks", null, tracks.length, <Library className="size-3.5 shrink-0" />)}</li>
-        {loose > 0 && tree.length > 0 && <li>{top("Ohne Ordner", "", loose, <Folder className="size-3.5 shrink-0" />)}</li>}
+        <li>
+          {top("Alle Tracks", null, tracks.length, <Library className="size-3.5 shrink-0" />)}
+        </li>
+        {loose > 0 && tree.length > 0 && (
+          <li>{top("Ohne Ordner", "", loose, <Folder className="size-3.5 shrink-0" />)}</li>
+        )}
         {tree.map((n) => (
           <FolderRow key={n.path} node={n} depth={0} />
         ))}
@@ -208,7 +253,10 @@ export function LibraryPanel() {
   const first = Math.max(0, Math.min(Math.floor(view.top / ROW) - 5, rows.length - 1));
   const last = Math.min(rows.length, Math.ceil((view.top + view.height) / ROW) + 5);
   const [over, setOver] = useState(false);
-  const showFolder = useMemo(() => folder === null || rows.some((t) => (t.folder ?? "") !== folder), [rows, folder]);
+  const showFolder = useMemo(
+    () => folder === null || rows.some((t) => (t.folder ?? "") !== folder),
+    [rows, folder],
+  );
 
   useEffect(() => {
     const el = list.current;
@@ -223,7 +271,8 @@ export function LibraryPanel() {
     if (!el) return;
     const top = sel * ROW;
     if (top < el.scrollTop) el.scrollTop = top;
-    else if (top + ROW + HEAD > el.scrollTop + el.clientHeight) el.scrollTop = top + ROW + HEAD - el.clientHeight;
+    else if (top + ROW + HEAD > el.scrollTop + el.clientHeight)
+      el.scrollTop = top + ROW + HEAD - el.clientHeight;
   }, [sel, folder, search, sort]);
 
   return (
@@ -233,7 +282,10 @@ export function LibraryPanel() {
     >
       <FolderTree />
       <div
-        className={cn("flex min-h-0 flex-col gap-2", over && "rounded-md outline outline-1 outline-primary")}
+        className={cn(
+          "flex min-h-0 flex-col gap-2",
+          over && "rounded-md outline outline-1 outline-primary",
+        )}
         onDragOver={(e) => {
           e.preventDefault();
           setOver(true);
@@ -245,7 +297,10 @@ export function LibraryPanel() {
         }}
       >
         <div className="flex shrink-0 items-center gap-2">
-          <h2 className="max-w-[40%] truncate text-xs font-bold tracking-widest" title={folder ?? undefined}>
+          <h2
+            className="max-w-[40%] truncate text-xs font-bold tracking-widest"
+            title={folder ?? undefined}
+          >
             {folder === null ? "BIBLIOTHEK" : folder === "" ? "OHNE ORDNER" : folder.toUpperCase()}
           </h2>
           <span className="font-mono text-xs text-muted-foreground">{rows.length}</span>
@@ -279,8 +334,12 @@ export function LibraryPanel() {
             <Music2 className="size-3.5" /> Passend{match && refDeck ? ` zu ${refDeck}` : ""}
           </button>
           {importing && (
-            <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-primary" role="status">
-              <Loader2 className="size-3.5 animate-spin" /> Import {importing.done}/{importing.total}
+            <span
+              className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-primary"
+              role="status"
+            >
+              <Loader2 className="size-3.5 animate-spin" /> Import {importing.done}/
+              {importing.total}
             </span>
           )}
           {scan && !importing && (
@@ -292,7 +351,11 @@ export function LibraryPanel() {
               Analyse {scan.resting ? "pausiert" : "läuft"}: {scan.left.toLocaleString("de-DE")}
             </span>
           )}
-          <button type="button" onClick={() => file.current?.click()} className={cn(headBtn, "border-primary bg-primary text-primary-foreground")}>
+          <button
+            type="button"
+            onClick={() => file.current?.click()}
+            className={cn(headBtn, "border-primary bg-primary text-primary-foreground")}
+          >
             <Plus className="size-3.5" />
             Tracks
           </button>
@@ -313,7 +376,9 @@ export function LibraryPanel() {
 
         <div
           ref={list}
-          onScroll={(e) => setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })}
+          onScroll={(e) =>
+            setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })
+          }
           className="min-h-0 flex-1 overflow-auto rounded-md bg-well"
         >
           <table className="w-full table-fixed border-collapse text-left text-xs">
@@ -332,62 +397,82 @@ export function LibraryPanel() {
               {rows.slice(first, last).map((t, n) => {
                 const i = first + n;
                 return (
-                <tr
-                  key={t.id}
-                  style={{ height: ROW }}
-                  aria-selected={i === sel}
-                  draggable
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData(TRACK_MIME, String(t.id));
-                    e.dataTransfer.effectAllowed = "copyMove";
-                  }}
-                  onClick={() => useStore.setState({ sel: i })}
-                  onDoubleClick={() => void loadToDeck("A", t)}
-                  title="Ziehen: auf ein Deck laden oder in einen Ordner verschieben"
-                  className={cn("cursor-grab border-t border-border/40", i === sel ? "bg-accent" : "hover:bg-muted")}
-                >
-                  <td className="truncate px-2.5 py-1 font-medium">{t.name}</td>
-                  {showFolder && <td className="truncate px-2 py-1 text-muted-foreground">{t.folder || "–"}</td>}
-                  <td className="px-2 py-1 font-mono tabular-nums">{t.bpm || (t.bad ? "–" : "…")}</td>
-                  <td
-                    title={t.key ? `${keyName(t.key)}${ref && keysMatch(t.key, ref.key) ? ` – passt zu Deck ${refDeck}` : ""}` : undefined}
-                    className={cn("px-2 py-1 font-mono", ref && keysMatch(t.key, ref.key) && "font-bold text-vu-green")}
+                  <tr
+                    key={t.id}
+                    style={{ height: ROW }}
+                    aria-selected={i === sel}
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData(TRACK_MIME, String(t.id));
+                      e.dataTransfer.effectAllowed = "copyMove";
+                    }}
+                    onClick={() => useStore.setState({ sel: i })}
+                    onDoubleClick={() => void loadToDeck("A", t)}
+                    title="Ziehen: auf ein Deck laden oder in einen Ordner verschieben"
+                    className={cn(
+                      "cursor-grab border-t border-border/40",
+                      i === sel ? "bg-accent" : "hover:bg-muted",
+                    )}
                   >
-                    {t.key || (t.key === undefined && !t.bad ? "…" : "–")}
-                  </td>
-                  <td className="px-2 py-1 font-mono tabular-nums">{t.duration ? fmtTime(t.duration) : t.bad ? "–" : "…"}</td>
-                  <td className="px-2 py-0.5">
-                    <div className="flex justify-end gap-1">
-                      <button
-                        type="button"
-                        aria-label={`${t.name} auf Deck A laden`}
-                        className={cn(rowBtn, "hover:border-deck-a hover:text-deck-a")}
-                        onClick={() => void loadToDeck("A", t)}
-                      >
-                        → A
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`${t.name} auf Deck B laden`}
-                        className={cn(rowBtn, "hover:border-deck-b hover:text-deck-b")}
-                        onClick={() => void loadToDeck("B", t)}
-                      >
-                        → B
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`${t.name} löschen`}
-                        className={cn(rowBtn, "hover:border-destructive hover:text-destructive")}
-                        onClick={() => void removeTrack(t)}
-                      >
-                        <Trash2 className="size-3" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+                    <td className="truncate px-2.5 py-1 font-medium">{t.name}</td>
+                    {showFolder && (
+                      <td className="truncate px-2 py-1 text-muted-foreground">
+                        {t.folder || "–"}
+                      </td>
+                    )}
+                    <td className="px-2 py-1 font-mono tabular-nums">
+                      {t.bpm || (t.bad ? "–" : "…")}
+                    </td>
+                    <td
+                      title={
+                        t.key
+                          ? `${keyName(t.key)}${ref && keysMatch(t.key, ref.key) ? ` – passt zu Deck ${refDeck}` : ""}`
+                          : undefined
+                      }
+                      className={cn(
+                        "px-2 py-1 font-mono",
+                        ref && keysMatch(t.key, ref.key) && "font-bold text-vu-green",
+                      )}
+                    >
+                      {t.key || (t.key === undefined && !t.bad ? "…" : "–")}
+                    </td>
+                    <td className="px-2 py-1 font-mono tabular-nums">
+                      {t.duration ? fmtTime(t.duration) : t.bad ? "–" : "…"}
+                    </td>
+                    <td className="px-2 py-0.5">
+                      <div className="flex justify-end gap-1">
+                        <button
+                          type="button"
+                          aria-label={`${t.name} auf Deck A laden`}
+                          className={cn(rowBtn, "hover:border-deck-a hover:text-deck-a")}
+                          onClick={() => void loadToDeck("A", t)}
+                        >
+                          → A
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`${t.name} auf Deck B laden`}
+                          className={cn(rowBtn, "hover:border-deck-b hover:text-deck-b")}
+                          onClick={() => void loadToDeck("B", t)}
+                        >
+                          → B
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`${t.name} löschen`}
+                          className={cn(rowBtn, "hover:border-destructive hover:text-destructive")}
+                          onClick={() => void removeTrack(t)}
+                        >
+                          <Trash2 className="size-3" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                 );
               })}
-              {last < rows.length && <tr aria-hidden style={{ height: (rows.length - last) * ROW }} />}
+              {last < rows.length && (
+                <tr aria-hidden style={{ height: (rows.length - last) * ROW }} />
+              )}
               {ready && !rows.length && (
                 <tr>
                   <td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">

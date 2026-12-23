@@ -60,7 +60,11 @@ const missing = new Set<number>(); // e.g. USB drive not plugged in: next start 
 const results = new Map<number, Partial<Track>>();
 
 const isPending = (t: Track) =>
-  (!t.bpm || t.key === undefined) && !t.bad && !active.has(t.id) && !missing.has(t.id) && !results.has(t.id);
+  (!t.bpm || t.key === undefined) &&
+  !t.bad &&
+  !active.has(t.id) &&
+  !missing.has(t.id) &&
+  !results.has(t.id);
 const resting = () => decks.A.playing || decks.B.playing || useStore.getState().recording;
 
 /** Saves finished results together: one library update a second, not one per track. */
@@ -74,9 +78,21 @@ async function flush() {
     // Has a BPM already (maybe corrected by hand): only fill what is missing.
     return { ...r, ...t, key: t.key ?? r.key ?? "" };
   };
-  await putTracks(useStore.getState().tracks.filter((t) => done.has(t.id)).map(merge));
+  await putTracks(
+    useStore
+      .getState()
+      .tracks.filter((t) => done.has(t.id))
+      .map(merge),
+  );
   useStore.setState((s) => ({ tracks: s.tracks.map(merge) }));
   for (const id of done.keys()) results.delete(id);
+  for (const d of [decks.A, decks.B]) {
+    const key = d.trackId ? done.get(d.trackId)?.key : "";
+    if (key && !d.key) {
+      d.key = key; // already loaded while its key was still unknown
+      d.onChange?.();
+    }
+  }
 }
 
 async function scanOne(t: Track) {
@@ -96,7 +112,8 @@ function fill() {
   if (active.size >= SLOTS || resting() || useStore.getState().importing) return;
   const { tracks, folder } = useStore.getState();
   // The folder you are looking at comes first.
-  const inView = (t: Track) => folder === null || t.folder === folder || !!t.folder?.startsWith(folder + "/");
+  const inView = (t: Track) =>
+    folder === null || t.folder === folder || !!t.folder?.startsWith(folder + "/");
   while (active.size < SLOTS) {
     const next = tracks.find((t) => isPending(t) && inView(t)) ?? tracks.find(isPending);
     if (!next) return;
@@ -110,11 +127,14 @@ export function startScanner() {
     fill();
     if (!flushing) {
       flushing = true;
-      void flush().catch(() => {}).finally(() => (flushing = false));
+      void flush()
+        .catch(() => {})
+        .finally(() => (flushing = false));
     }
     const { tracks, scan } = useStore.getState();
     const left = tracks.reduce((n, t) => n + (isPending(t) || active.has(t.id) ? 1 : 0), 0);
     const next = left ? { left, resting: resting() } : null;
-    if (scan?.left !== next?.left || scan?.resting !== next?.resting) useStore.setState({ scan: next });
+    if (scan?.left !== next?.left || scan?.resting !== next?.resting)
+      useStore.setState({ scan: next });
   }, 1000);
 }

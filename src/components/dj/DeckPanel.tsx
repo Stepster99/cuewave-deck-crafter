@@ -61,15 +61,24 @@ export function DeckPanel({ id }: { id: DeckId }) {
           {id}
         </span>
         <h2
-          className={cn("min-w-0 flex-1 truncate text-sm font-semibold", !meta.title && "font-normal text-muted-foreground")}
+          className={cn(
+            "min-w-0 flex-1 truncate text-sm font-semibold",
+            !meta.title && "font-normal text-muted-foreground",
+          )}
           title={meta.title}
         >
           {meta.title || "Kein Track – Track oder Datei hierher ziehen"}
         </h2>
-        <span ref={time} className={num} title="Zeit">0:00</span>
-        <span ref={remain} className={cn(num, "text-muted-foreground")} title="Restzeit">-0:00</span>
+        <span ref={time} className={num} title="Zeit">
+          0:00
+        </span>
+        <span ref={remain} className={cn(num, "text-muted-foreground")} title="Restzeit">
+          -0:00
+        </span>
         <TempoMenu id={id}>
-          <span ref={bpm} className={cn(num, "text-deck")}>–</span>
+          <span ref={bpm} className={cn(num, "text-deck")}>
+            –
+          </span>
         </TempoMenu>
         {meta.key && (
           <span className={num} title={`Tonart: ${keyName(meta.key)}`} data-testid={`key-${id}`}>
@@ -117,7 +126,9 @@ export function DeckPanel({ id }: { id: DeckId }) {
             </Pad>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Pad id={`${id}.sync`} label={`Sync Deck ${id}`}>SYNC</Pad>
+            <Pad id={`${id}.sync`} label={`Sync Deck ${id}`}>
+              SYNC
+            </Pad>
             <Pad id={`${id}.keylock`} label={`Key-Lock Deck ${id}`} className="gap-1">
               <Lock className="size-3" /> KEY
             </Pad>
@@ -125,8 +136,20 @@ export function DeckPanel({ id }: { id: DeckId }) {
               <Headphones className="size-3.5" /> PFL
             </Pad>
             <div className="grid grid-cols-2 gap-2">
-              <Pad id={`${id}.nudgeM`} label={`Nudge langsamer Deck ${id}`} className="min-w-0 text-base">−</Pad>
-              <Pad id={`${id}.nudgeP`} label={`Nudge schneller Deck ${id}`} className="min-w-0 text-base">+</Pad>
+              <Pad
+                id={`${id}.nudgeM`}
+                label={`Nudge langsamer Deck ${id}`}
+                className="min-w-0 text-base"
+              >
+                −
+              </Pad>
+              <Pad
+                id={`${id}.nudgeP`}
+                label={`Nudge schneller Deck ${id}`}
+                className="min-w-0 text-base"
+              >
+                +
+              </Pad>
             </div>
           </div>
         </div>
@@ -135,22 +158,41 @@ export function DeckPanel({ id }: { id: DeckId }) {
 
       <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <span className="mr-0.5 text-[9px] font-medium uppercase tracking-widest text-muted-foreground">Cues</span>
+          <span className="mr-0.5 text-[9px] font-medium uppercase tracking-widest text-muted-foreground">
+            Cues
+          </span>
           {[1, 2, 3, 4].map((n) => (
-            <Pad key={n} id={`${id}.hc${n}`} label={`Hot Cue ${n} Deck ${id}`} tone="hot" className="w-9">
+            <Pad
+              key={n}
+              id={`${id}.hc${n}`}
+              label={`Hot Cue ${n} Deck ${id}`}
+              tone="hot"
+              className="w-9"
+            >
               {n}
             </Pad>
           ))}
-          <Pad id={`${id}.hcdel`} label={`Hot Cue löschen Deck ${id}`} tone="cue">DEL</Pad>
+          <Pad id={`${id}.hcdel`} label={`Hot Cue löschen Deck ${id}`} tone="cue">
+            DEL
+          </Pad>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="mr-0.5 text-[9px] font-medium uppercase tracking-widest text-muted-foreground">Loop</span>
+          <span className="mr-0.5 text-[9px] font-medium uppercase tracking-widest text-muted-foreground">
+            Loop
+          </span>
           {[1, 4, 8].map((n) => (
-            <Pad key={n} id={`${id}.loop${n}`} label={`Loop ${n} Beats Deck ${id}`} className="w-10">
+            <Pad
+              key={n}
+              id={`${id}.loop${n}`}
+              label={`Loop ${n} Beats Deck ${id}`}
+              className="w-10"
+            >
               {n}
             </Pad>
           ))}
-          <Pad id={`${id}.loopoff`} label={`Loop beenden Deck ${id}`}>EXIT</Pad>
+          <Pad id={`${id}.loopoff`} label={`Loop beenden Deck ${id}`}>
+            EXIT
+          </Pad>
         </div>
       </div>
     </section>

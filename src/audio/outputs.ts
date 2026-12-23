@@ -4,7 +4,9 @@ import { setHeadphoneSink, setMasterSink } from "./engine";
 
 export async function listOutputs() {
   if (!navigator.mediaDevices?.enumerateDevices) return;
-  const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audiooutput");
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(
+    (d) => d.kind === "audiooutput",
+  );
   const outputs = devs.map((d) => ({
     id: d.deviceId,
     label: d.label || "Gerät " + d.deviceId.slice(0, 6),
@@ -37,7 +39,8 @@ const saved = (): { master?: string; hp?: string } => {
     return {};
   }
 };
-const save = (k: "master" | "hp", id: string) => localStorage.setItem(SAVED, JSON.stringify({ ...saved(), [k]: id }));
+const save = (k: "master" | "hp", id: string) =>
+  localStorage.setItem(SAVED, JSON.stringify({ ...saved(), [k]: id }));
 
 /** At start-up: switch back to the sound cards chosen last time, if they are connected. */
 export async function restoreOutputs() {

@@ -63,7 +63,12 @@ export function detectBPM(d: Float32Array, sampleRate: number, duration: number)
  * Where the first beat sits (seconds, 0 … one beat): folds the onset envelope onto the beat
  * period and takes the strongest phase. Lets SYNC line up the beats, not just the tempo.
  */
-export function detectBeatOffset(d: Float32Array, sampleRate: number, duration: number, bpm: number): number {
+export function detectBeatOffset(
+  d: Float32Array,
+  sampleRate: number,
+  duration: number,
+  bpm: number,
+): number {
   if (!bpm) return 0;
   const hop = 128;
   const start = Math.floor(Math.min(30, duration / 4) * sampleRate);
@@ -131,13 +136,27 @@ export async function analyzeBuffer(buf: AudioBuffer, duration = buf.duration) {
       const req: AnalysisRequest = { id, data, sampleRate, duration };
       w.postMessage(req, [data.buffer]);
     });
-    return { bpm: res.bpm, key: res.key, grid: res.grid, peaks: res.peaks, detail: res.detail, duration };
+    return {
+      bpm: res.bpm,
+      key: res.key,
+      grid: res.grid,
+      peaks: res.peaks,
+      detail: res.detail,
+      duration,
+    };
   } catch {
     // Worker unavailable: analyse on the main thread instead.
     worker = null;
     const copy = buf.getChannelData(0);
     const bpm = detectBPM(copy, sampleRate, duration);
     const grid = detectBeatOffset(copy, sampleRate, duration, bpm);
-    return { bpm, key: detectKey(copy, sampleRate), grid, peaks: computePeaks(copy), detail: computePeaks(copy, detailCount(duration)), duration };
+    return {
+      bpm,
+      key: detectKey(copy, sampleRate),
+      grid,
+      peaks: computePeaks(copy),
+      detail: computePeaks(copy, detailCount(duration)),
+      duration,
+    };
   }
 }

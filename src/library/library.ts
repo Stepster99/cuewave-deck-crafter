@@ -5,7 +5,15 @@ import { keyOrder } from "@/audio/key";
 import { clamp } from "@/audio/math";
 import type { DeckId } from "@/controls/defs";
 import { askConfirm, log, logSoon, useStore, type LibSort, type UiState } from "@/store";
-import { addTracks, allTracks, deleteTracks, getWaves, putTracks, putWaves, type Track } from "./db";
+import {
+  addTracks,
+  allTracks,
+  deleteTracks,
+  getWaves,
+  putTracks,
+  putWaves,
+  type Track,
+} from "./db";
 import { fits, type MatchRef } from "./match";
 import { decodeAudio } from "./scan";
 import { trackBlob, trackSource } from "./source";
@@ -36,9 +44,22 @@ export function visibleTracks(
   const q = search.toLowerCase();
   const bpm = (t: Track) => t.bpm || Infinity; // not analysed yet: last
   return tracks
-    .filter((t) => inFolder(t, folder) && (!match || fits(t, match)) && (t.name.toLowerCase().includes(q) || (t.folder ?? "").toLowerCase().includes(q)))
+    .filter(
+      (t) =>
+        inFolder(t, folder) &&
+        (!match || fits(t, match)) &&
+        (t.name.toLowerCase().includes(q) || (t.folder ?? "").toLowerCase().includes(q)),
+    )
     .sort((a, b) =>
-      sort === "name" ? byName.compare(a.name, b.name) : sort === "bpm" ? (bpm(a) === bpm(b) ? 0 : bpm(a) - bpm(b)) : sort === "key" ? keyOrder(a.key) - keyOrder(b.key) || bpm(a) - bpm(b) || 0 : b.added - a.added,
+      sort === "name"
+        ? byName.compare(a.name, b.name)
+        : sort === "bpm"
+          ? bpm(a) === bpm(b)
+            ? 0
+            : bpm(a) - bpm(b)
+          : sort === "key"
+            ? keyOrder(a.key) - keyOrder(b.key) || bpm(a) - bpm(b) || 0
+            : b.added - a.added,
     );
 }
 
@@ -117,14 +138,20 @@ const fileOf = (e: Entry) =>
   new Promise<File | null>((ok) => (e as FileSystemFileEntry).file(ok, () => ok(null))); // unreadable: skip
 
 async function walk(entries: Entry[], folder: string, out: Incoming[]) {
-  const files = await Promise.all(entries.filter((e) => e.isFile && AUDIO.test(e.name)).map(fileOf));
+  const files = await Promise.all(
+    entries.filter((e) => e.isFile && AUDIO.test(e.name)).map(fileOf),
+  );
   for (const file of files) if (file) out.push({ file, folder });
   if (out.length) logSoon(`Ordner wird gelesen … ${out.length} Lieder gefunden`);
   for (const e of entries) {
     if (!e.isDirectory) continue;
     const path = folder ? `${folder}/${e.name}` : e.name;
     // One unreadable sub-folder must not stop the whole import.
-    await walk(await readAll((e as FileSystemDirectoryEntry).createReader()).catch(() => []), path, out);
+    await walk(
+      await readAll((e as FileSystemDirectoryEntry).createReader()).catch(() => []),
+      path,
+      out,
+    );
   }
 }
 
@@ -148,7 +175,8 @@ export const fromFolderInput = (files: FileList | null, into = ""): Incoming[] =
       return { file: f, folder: [into, dir].filter(Boolean).join("/") };
     });
 
-const keyOf = (folder: string, name: string, size: number | undefined) => `${folder}|${stem(name)}|${size ?? ""}`;
+const keyOf = (folder: string, name: string, size: number | undefined) =>
+  `${folder}|${stem(name)}|${size ?? ""}`;
 
 /**
  * Import files. They are only listed here (name, folder, place on the PC), so even 10,000 tracks
@@ -166,7 +194,9 @@ export async function importFiles(items: Incoming[]): Promise<Track[]> {
     const byPath = new Set(tracks.flatMap((t) => (t.path ? [t.path] : [])));
     const byKey = new Map(tracks.map((t) => [keyOf(t.folder ?? "", t.name, t.size), t]));
     const copies = new Map(
-      tracks.flatMap((t) => (t.blob && !t.path ? [[keyOf("", t.name, t.size ?? t.blob.size), t] as const] : [])),
+      tracks.flatMap((t) =>
+        t.blob && !t.path ? [[keyOf("", t.name, t.size ?? t.blob.size), t] as const] : [],
+      ),
     );
     const api = desktopApi();
     const fresh: Omit<Track, "id">[] = [];
@@ -206,7 +236,9 @@ export async function importFiles(items: Incoming[]): Promise<Track[]> {
     const skipped = items.length - fresh.length - changed.length;
     for (let n = 0; n < fresh.length; n += 500) {
       added.push(...(await addTracks(fresh.slice(n, n + 500))));
-      useStore.setState({ importing: { done: skipped + changed.length + added.length, total: items.length } });
+      useStore.setState({
+        importing: { done: skipped + changed.length + added.length, total: items.length },
+      });
     }
     await refreshLibrary();
     log(
@@ -241,9 +273,17 @@ export async function moveTrack(id: number, folder: string) {
 /** Remove a folder and all tracks in it from the library (the files on the PC stay). */
 export async function removeFolder(path: string) {
   const ts = useStore.getState().tracks.filter((t) => inFolder(t, path));
-  if (!(await askConfirm(`Ordner „${path}“ mit ${ts.length} Tracks aus der Bibliothek entfernen? Die Dateien auf dem PC bleiben erhalten.`, "Entfernen"))) return;
+  if (
+    !(await askConfirm(
+      `Ordner „${path}“ mit ${ts.length} Tracks aus der Bibliothek entfernen? Die Dateien auf dem PC bleiben erhalten.`,
+      "Entfernen",
+    ))
+  )
+    return;
   await deleteTracks(ts.map((t) => t.id));
-  useStore.setState((s) => ({ folder: s.folder && inFolder({ folder: s.folder } as Track, path) ? null : s.folder }));
+  useStore.setState((s) => ({
+    folder: s.folder && inFolder({ folder: s.folder } as Track, path) ? null : s.folder,
+  }));
   await refreshLibrary();
   log(`Ordner entfernt: ${path}`);
 }
@@ -258,7 +298,8 @@ export async function removeTrack(t: Track) {
 /** Loads a track; asks first when the deck is playing. */
 export async function loadToDeck(dk: DeckId, t: Track) {
   const d = decks[dk];
-  if (d.playing && !(await askConfirm(`Deck ${dk} spielt gerade. Trotzdem laden?`, "Laden"))) return;
+  if (d.playing && !(await askConfirm(`Deck ${dk} spielt gerade. Trotzdem laden?`, "Laden")))
+    return;
   let src: string | Blob;
   let waves: Awaited<ReturnType<typeof getWaves>>;
   try {
@@ -301,7 +342,13 @@ async function analyseForDeck(dk: DeckId, t: Track) {
     await putWaves(t.id, a);
     const cur = useStore.getState().tracks.find((x) => x.id === t.id);
     if (!cur) return; // removed meanwhile
-    const u = { ...cur, bpm: cur.bpm || a.bpm, key: cur.key ?? a.key, grid: cur.grid ?? a.grid, duration: a.duration };
+    const u = {
+      ...cur,
+      bpm: cur.bpm || a.bpm,
+      key: cur.key ?? a.key,
+      grid: cur.grid ?? a.grid,
+      duration: a.duration,
+    };
     await updateTrack(u);
     const d = decks[dk];
     if (d.trackId === t.id) d.setAnalysis({ ...a, bpm: u.bpm, key: u.key, grid: u.grid });
@@ -322,7 +369,11 @@ export async function addAndLoad(dk: DeckId, file: File) {
   const [added] = await importFiles([{ file, folder: "" }]);
   const t =
     added ??
-    useStore.getState().tracks.find((x) => (path ? x.path === path : x.name === stem(file.name) && x.size === file.size));
+    useStore
+      .getState()
+      .tracks.find((x) =>
+        path ? x.path === path : x.name === stem(file.name) && x.size === file.size,
+      );
   if (t) await loadToDeck(dk, t);
 }
 

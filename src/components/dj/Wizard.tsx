@@ -1,5 +1,18 @@
 import * as D from "@radix-ui/react-dialog";
-import { Check, ChevronLeft, CircleAlert, Download, FlaskConical, Lightbulb, RotateCcw, Save, SkipForward, Sparkles, Usb, X } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  CircleAlert,
+  Download,
+  FlaskConical,
+  Lightbulb,
+  RotateCcw,
+  Save,
+  SkipForward,
+  Sparkles,
+  Usb,
+  X,
+} from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { hasMidi } from "@/audio/engine";
 import { ctlLabel } from "@/controls/defs";
@@ -8,8 +21,26 @@ import { cn } from "@/lib/utils";
 import { setMidiInput } from "@/midi/midi";
 import { keyText, ledKeys, NEEDED, seek, summary, type Step } from "@/midi/wizard";
 import {
-  answerLed, back, chooseTemplate, closeWizard, endDemo, exportWizard, missingState, redo, resolveConflict, retry,
-  runLedTest, saveWizard, skip, startTest, startWizard, stopTest, TEMPLATES, toLed, toSummary, useWizard,
+  answerLed,
+  back,
+  chooseTemplate,
+  closeWizard,
+  endDemo,
+  exportWizard,
+  missingState,
+  redo,
+  resolveConflict,
+  retry,
+  runLedTest,
+  saveWizard,
+  skip,
+  startTest,
+  startWizard,
+  stopTest,
+  TEMPLATES,
+  toLed,
+  toSummary,
+  useWizard,
 } from "@/midi/wizardRun";
 import { useStore } from "@/store";
 import { useFitScreen } from "./fit";
@@ -33,22 +64,79 @@ function Where({ step }: { step: Step }) {
   const cy = Y_POS[step.y];
   return (
     <figure className="flex flex-col items-center gap-2">
-      <svg viewBox="0 0 320 140" className="w-full max-w-md" role="img" aria-label={`Lage: ${X_TEXT[step.x]}, ${Y_TEXT[step.y]}`}>
-        <rect x="2" y="2" width="316" height="136" rx="10" className="fill-chassis stroke-border" strokeWidth="2" />
-        <rect x="10" y="10" width="100" height="120" rx="6" className="fill-card stroke-deck-a" strokeWidth="1.5" />
-        <rect x="118" y="10" width="84" height="120" rx="6" className="fill-card stroke-border" strokeWidth="1.5" />
-        <rect x="210" y="10" width="100" height="120" rx="6" className="fill-card stroke-deck-b" strokeWidth="1.5" />
+      <svg
+        viewBox="0 0 320 140"
+        className="w-full max-w-md"
+        role="img"
+        aria-label={`Lage: ${X_TEXT[step.x]}, ${Y_TEXT[step.y]}`}
+      >
+        <rect
+          x="2"
+          y="2"
+          width="316"
+          height="136"
+          rx="10"
+          className="fill-chassis stroke-border"
+          strokeWidth="2"
+        />
+        <rect
+          x="10"
+          y="10"
+          width="100"
+          height="120"
+          rx="6"
+          className="fill-card stroke-deck-a"
+          strokeWidth="1.5"
+        />
+        <rect
+          x="118"
+          y="10"
+          width="84"
+          height="120"
+          rx="6"
+          className="fill-card stroke-border"
+          strokeWidth="1.5"
+        />
+        <rect
+          x="210"
+          y="10"
+          width="100"
+          height="120"
+          rx="6"
+          className="fill-card stroke-deck-b"
+          strokeWidth="1.5"
+        />
         <circle cx="60" cy="48" r="26" className="fill-well stroke-deck-a" strokeWidth="1" />
         <circle cx="260" cy="48" r="26" className="fill-well stroke-deck-b" strokeWidth="1" />
         <rect x="132" y="112" width="56" height="6" rx="3" className="fill-well" />
-        <text x="60" y="126" textAnchor="middle" className="fill-deck-a text-[9px] font-bold">DECK A</text>
-        <text x="160" y="24" textAnchor="middle" className="fill-muted-foreground text-[9px] font-bold">MIXER</text>
-        <text x="260" y="126" textAnchor="middle" className="fill-deck-b text-[9px] font-bold">DECK B</text>
-        <circle cx={cx} cy={cy} r="15" className="animate-ping fill-hot/40" style={{ transformOrigin: `${cx}px ${cy}px` }} />
+        <text x="60" y="126" textAnchor="middle" className="fill-deck-a text-[9px] font-bold">
+          DECK A
+        </text>
+        <text
+          x="160"
+          y="24"
+          textAnchor="middle"
+          className="fill-muted-foreground text-[9px] font-bold"
+        >
+          MIXER
+        </text>
+        <text x="260" y="126" textAnchor="middle" className="fill-deck-b text-[9px] font-bold">
+          DECK B
+        </text>
+        <circle
+          cx={cx}
+          cy={cy}
+          r="15"
+          className="animate-ping fill-hot/40"
+          style={{ transformOrigin: `${cx}px ${cy}px` }}
+        />
         <circle cx={cx} cy={cy} r="8" className="fill-hot stroke-background" strokeWidth="2" />
       </svg>
       <figcaption className="text-sm text-muted-foreground">
-        Ungefähre Lage: <span className="font-semibold text-foreground">{X_TEXT[step.x]}, {Y_TEXT[step.y]}</span>
+        Ungefähre Lage:{" "}
+        <span className="font-semibold text-foreground">
+          {X_TEXT[step.x]}, {Y_TEXT[step.y]}
+        </span>
       </figcaption>
     </figure>
   );
@@ -66,7 +154,13 @@ function Notice({ tone, children }: { tone: "info" | "warn" | "ok"; children: Re
         tone === "info" && "border-border bg-card",
       )}
     >
-      <Icon className={cn("mt-0.5 size-5 shrink-0", tone === "ok" && "text-vu-green", tone === "warn" && "text-cue")} />
+      <Icon
+        className={cn(
+          "mt-0.5 size-5 shrink-0",
+          tone === "ok" && "text-vu-green",
+          tone === "warn" && "text-cue",
+        )}
+      />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
@@ -82,22 +176,23 @@ function DemoExit() {
           <Sparkles className="size-4" /> Demo-Modus beenden
         </button>
         <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-          Laufen die Lichter am Controller von selbst? Dann ist er im Demo-Modus. Numark-Controller beenden ihn
-          beim Anstecken automatisch – hier kannst du es von Hand auslösen.
+          Laufen die Lichter am Controller von selbst? Dann ist er im Demo-Modus. Numark-Controller
+          beenden ihn beim Anstecken automatisch – hier kannst du es von Hand auslösen.
         </p>
       </div>
       {demo &&
         (!demo.sysex ? (
           <Notice tone="warn">
-            Der dafür nötige MIDI-Befehl (SysEx) ist nicht erlaubt. In der Desktop-App ist er freigegeben; im
-            Browser die MIDI-Berechtigung der Seite auf „Zulassen“ stellen und neu laden.
+            Der dafür nötige MIDI-Befehl (SysEx) ist nicht erlaubt. In der Desktop-App ist er
+            freigegeben; im Browser die MIDI-Berechtigung der Seite auf „Zulassen“ stellen und neu
+            laden.
           </Notice>
         ) : demo.outs === 0 ? (
           <Notice tone="warn">Es wurde kein MIDI-Ausgang zum Controller gefunden.</Notice>
         ) : (
           <Notice tone="ok">
-            Befehl gesendet. Hören die Lichter auf zu laufen, hat es geklappt – sonst unterstützt dieser Controller
-            den Befehl nicht.
+            Befehl gesendet. Hören die Lichter auf zu laufen, hat es geklappt – sonst unterstützt
+            dieser Controller den Befehl nicht.
           </Notice>
         ))}
     </div>
@@ -116,8 +211,8 @@ function Setup() {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 py-5">
       <p className="text-lg text-muted-foreground">
-        Der Assistent geht mit dir jedes Bedienelement deines Controllers einzeln durch. Du drückst oder
-        bewegst es – die App merkt sich, was es tun soll.
+        Der Assistent geht mit dir jedes Bedienelement deines Controllers einzeln durch. Du drückst
+        oder bewegst es – die App merkt sich, was es tun soll.
       </p>
       <label className="flex flex-col gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
         Vorlage
@@ -135,7 +230,10 @@ function Setup() {
           label="MIDI-Eingang im Assistenten"
           value={midiIn}
           onChange={setMidiInput}
-          options={[{ value: "*", label: "Alle MIDI-Eingänge" }, ...inputs.map((i) => ({ value: i.id, label: i.label }))]}
+          options={[
+            { value: "*", label: "Alle MIDI-Eingänge" },
+            ...inputs.map((i) => ({ value: i.id, label: i.label })),
+          ]}
           className="h-12 text-base normal-case tracking-normal text-foreground"
         />
       </label>
@@ -145,16 +243,21 @@ function Setup() {
         </span>
       </Notice>
       {!hasMidi ? (
-        <Notice tone="warn">Dieser Browser unterstützt keine MIDI-Controller. Bitte Chrome oder Edge verwenden.</Notice>
+        <Notice tone="warn">
+          Dieser Browser unterstützt keine MIDI-Controller. Bitte Chrome oder Edge verwenden.
+        </Notice>
       ) : (
         !inputs.length && (
           <Notice tone="warn">
-            Noch kein Controller erkannt. Stecke ihn per USB an – er erscheint dann von selbst in der Liste.
+            Noch kein Controller erkannt. Stecke ihn per USB an – er erscheint dann von selbst in
+            der Liste.
           </Notice>
         )
       )}
       <DemoExit />
-      <p className="text-base text-muted-foreground">{tpl.steps.length} Schritte. Du kannst jederzeit abbrechen und später fortsetzen.</p>
+      <p className="text-base text-muted-foreground">
+        {tpl.steps.length} Schritte. Du kannst jederzeit abbrechen und später fortsetzen.
+      </p>
       {missing !== null && (
         <Notice tone="info">
           Diese Vorlage ist schon größtenteils belegt.{" "}
@@ -165,8 +268,14 @@ function Setup() {
       )}
       <div className="flex flex-wrap gap-3">
         {resume && (
-          <button type="button" className={cn(btn, primary, "h-14 px-6 text-base")} onClick={() => startWizard("resume")}>
-            {resume.stage === "steps" ? `Fortsetzen bei Schritt ${at} von ${tpl.steps.length}` : "Fortsetzen (Zusammenfassung)"}
+          <button
+            type="button"
+            className={cn(btn, primary, "h-14 px-6 text-base")}
+            onClick={() => startWizard("resume")}
+          >
+            {resume.stage === "steps"
+              ? `Fortsetzen bei Schritt ${at} von ${tpl.steps.length}`
+              : "Fortsetzen (Zusammenfassung)"}
           </button>
         )}
         {!!missing && (
@@ -186,7 +295,9 @@ function Setup() {
           {resume ? "Neu beginnen" : missing !== null ? "Alles neu einrichten" : "Los geht’s"}
         </button>
         {resume && (
-          <p className="w-full text-sm text-muted-foreground">Gespeicherter Zwischenstand: {doneCount} Schritte erledigt.</p>
+          <p className="w-full text-sm text-muted-foreground">
+            Gespeicherter Zwischenstand: {doneCount} Schritte erledigt.
+          </p>
         )}
       </div>
     </div>
@@ -219,7 +330,11 @@ function Steps() {
         <div className="flex items-baseline justify-between text-base">
           <span className="font-semibold">
             Schritt {pos} von {total}
-            {inTodo >= 0 && <span className="ml-2 font-normal text-muted-foreground">(nur fehlende Elemente)</span>}
+            {inTodo >= 0 && (
+              <span className="ml-2 font-normal text-muted-foreground">
+                (nur fehlende Elemente)
+              </span>
+            )}
           </span>
           <span className="text-muted-foreground">{step.element}</span>
         </div>
@@ -231,7 +346,10 @@ function Steps() {
           aria-valuenow={pos}
           className="mt-2 h-2 overflow-hidden rounded-full bg-well"
         >
-          <div className="h-full bg-primary transition-[width]" style={{ width: `${(pos / total) * 100}%` }} />
+          <div
+            className="h-full bg-primary transition-[width]"
+            style={{ width: `${(pos / total) * 100}%` }}
+          />
         </div>
       </div>
 
@@ -251,10 +369,14 @@ function Steps() {
       </div>
 
       <div className="rounded-lg bg-well px-4 py-3 font-mono text-lg" aria-live="polite">
-        <span className="mr-3 text-sm uppercase tracking-widest text-muted-foreground">Empfangen</span>
+        <span className="mr-3 text-sm uppercase tracking-widest text-muted-foreground">
+          Empfangen
+        </span>
         <span data-testid="wizard-live">{live || "Warte auf ein Signal vom Controller …"}</span>
         {moving && got > 0 && !flash && (
-          <span className="ml-3 text-sm text-muted-foreground">({got} von {NEEDED} Werten – weiter bewegen)</span>
+          <span className="ml-3 text-sm text-muted-foreground">
+            ({got} von {NEEDED} Werten – weiter bewegen)
+          </span>
         )}
       </div>
 
@@ -268,23 +390,34 @@ function Steps() {
                 ? keyText(res.key)
                 : ""}
             {same === "used" && (
-              <p className="mt-1">Diese Taste sendet mit SHIFT dasselbe wie ohne – App-SHIFT-Ebene wird verwendet.</p>
+              <p className="mt-1">
+                Diese Taste sendet mit SHIFT dasselbe wie ohne – App-SHIFT-Ebene wird verwendet.
+              </p>
             )}
           </Notice>
         ) : conflict ? (
           <Notice tone="warn">
             <p>
-              <strong>{keyText(conflict.key)}</strong> gehört schon zu „{ctlLabel(conflict.ctl)}“. Überschreiben?
+              <strong>{keyText(conflict.key)}</strong> gehört schon zu „{ctlLabel(conflict.ctl)}“.
+              Überschreiben?
             </p>
             <div className="mt-3 flex gap-3">
-              <button type="button" className={cn(btn, primary)} onClick={() => resolveConflict(true)}>Ja, überschreiben</button>
-              <button type="button" className={btn} onClick={() => resolveConflict(false)}>Nein, anderes Element</button>
+              <button
+                type="button"
+                className={cn(btn, primary)}
+                onClick={() => resolveConflict(true)}
+              >
+                Ja, überschreiben
+              </button>
+              <button type="button" className={btn} onClick={() => resolveConflict(false)}>
+                Nein, anderes Element
+              </button>
             </div>
           </Notice>
         ) : same === "wait" ? (
           <Notice tone="info">
-            Diese Taste ist ohne SHIFT schon belegt. Ich warte noch kurz, ob der Controller mit SHIFT etwas Eigenes
-            sendet – SHIFT einfach weiter halten.
+            Diese Taste ist ohne SHIFT schon belegt. Ich warte noch kurz, ob der Controller mit
+            SHIFT etwas Eigenes sendet – SHIFT einfach weiter halten.
           </Notice>
         ) : step.skipHint && !res ? (
           <Notice tone="warn">
@@ -298,16 +431,21 @@ function Steps() {
         ) : quiet ? (
           <Notice tone="warn">
             <p>Dieser Regler sendet anscheinend nichts an den PC – überspringen?</p>
-            <button type="button" className={cn(btn, "mt-3")} onClick={skip}>Ja, überspringen</button>
+            <button type="button" className={cn(btn, "mt-3")} onClick={skip}>
+              Ja, überspringen
+            </button>
           </Notice>
         ) : res ? (
           <Notice tone="info">
-            {res.status === "skipped" ? "Dieser Schritt wurde übersprungen." : `Bereits zugewiesen${res.key ? `: ${keyText(res.key)}` : ""}.`}{" "}
+            {res.status === "skipped"
+              ? "Dieser Schritt wurde übersprungen."
+              : `Bereits zugewiesen${res.key ? `: ${keyText(res.key)}` : ""}.`}{" "}
             Element erneut betätigen, um ihn neu zu belegen.
           </Notice>
         ) : step.hardware ? (
           <Notice tone="info">
-            Dieser Regler arbeitet vermutlich direkt im Gerät und sendet nichts an den PC. Dann einfach überspringen.
+            Dieser Regler arbeitet vermutlich direkt im Gerät und sendet nichts an den PC. Dann
+            einfach überspringen.
           </Notice>
         ) : null}
       </div>
@@ -323,7 +461,9 @@ function Steps() {
           <SkipForward className="size-4" /> Überspringen
         </button>
         {(allSeen || !!st.todo) && (
-          <button type="button" className={cn(btn, "ml-auto")} onClick={toSummary}>Zur Zusammenfassung</button>
+          <button type="button" className={cn(btn, "ml-auto")} onClick={toSummary}>
+            Zur Zusammenfassung
+          </button>
         )}
       </div>
     </div>
@@ -341,30 +481,56 @@ function LedTest() {
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 py-5">
       <h3 className="text-4xl font-bold">LED-Test</h3>
       <p className="text-lg text-muted-foreground">
-        Die App lässt jetzt alle {total} belegten Tasten nacheinander kurz aufleuchten. Schau dabei auf den Controller.
+        Die App lässt jetzt alle {total} belegten Tasten nacheinander kurz aufleuchten. Schau dabei
+        auf den Controller.
       </p>
       {running ? (
-        <Notice tone="info">Taste {Math.min(done + 1, total)} von {total} leuchtet …</Notice>
+        <Notice tone="info">
+          Taste {Math.min(done + 1, total)} von {total} leuchtet …
+        </Notice>
       ) : outs === null ? (
-        <button type="button" className={cn(btn, primary, "h-14 w-fit px-6 text-base")} onClick={() => void runLedTest()}>
+        <button
+          type="button"
+          className={cn(btn, primary, "h-14 w-fit px-6 text-base")}
+          onClick={() => void runLedTest()}
+        >
           LED-Test starten
         </button>
       ) : (
         <>
           {outs === 0 && (
             <Notice tone="warn">
-              Es wurde kein MIDI-Ausgang zum Controller gefunden – die Tasten konnten nicht angesteuert werden.
+              Es wurde kein MIDI-Ausgang zum Controller gefunden – die Tasten konnten nicht
+              angesteuert werden.
             </Notice>
           )}
           <p className="text-2xl font-semibold">Haben die Tasten geleuchtet?</p>
           <div className="flex flex-wrap gap-3">
-            <button type="button" className={cn(btn, primary, "h-14 px-8 text-base")} onClick={() => answerLed(true)}>Ja</button>
-            <button type="button" className={cn(btn, "h-14 px-8 text-base")} onClick={() => answerLed(false)}>Nein</button>
-            <button type="button" className={cn(btn, "h-14 px-6 text-base")} onClick={() => void runLedTest()}>
+            <button
+              type="button"
+              className={cn(btn, primary, "h-14 px-8 text-base")}
+              onClick={() => answerLed(true)}
+            >
+              Ja
+            </button>
+            <button
+              type="button"
+              className={cn(btn, "h-14 px-8 text-base")}
+              onClick={() => answerLed(false)}
+            >
+              Nein
+            </button>
+            <button
+              type="button"
+              className={cn(btn, "h-14 px-6 text-base")}
+              onClick={() => void runLedTest()}
+            >
               <RotateCcw className="size-4" /> Nochmal testen
             </button>
           </div>
-          <p className="text-sm text-muted-foreground">Bei „Nein“ schaltet die App die LED-Rückmeldung für diesen Controller aus.</p>
+          <p className="text-sm text-muted-foreground">
+            Bei „Nein“ schaltet die App die LED-Rückmeldung für diesen Controller aus.
+          </p>
         </>
       )}
       {!running && <DemoExit />}
@@ -394,7 +560,8 @@ function Summary() {
         <div>
           <h3 className="text-3xl font-bold">Zusammenfassung</h3>
           <p className="mt-1 text-base text-muted-foreground">
-            {n("done")} belegt · {n("skipped")} übersprungen{n("open") ? ` · ${n("open")} offen` : ""} · LED-Rückmeldung:{" "}
+            {n("done")} belegt · {n("skipped")} übersprungen
+            {n("open") ? ` · ${n("open")} offen` : ""} · LED-Rückmeldung:{" "}
             {st.ledFeedback === false ? "aus" : st.ledFeedback ? "an" : "nicht getestet"}
           </p>
         </div>
@@ -403,7 +570,8 @@ function Summary() {
             <FlaskConical className="size-4" /> Testmodus
           </button>
           <button type="button" className={cn(btn, primary)} onClick={saveWizard}>
-            {saved ? <Check className="size-4" /> : <Save className="size-4" />} {saved ? "Gespeichert" : "Speichern"}
+            {saved ? <Check className="size-4" /> : <Save className="size-4" />}{" "}
+            {saved ? "Gespeichert" : "Speichern"}
           </button>
           <button type="button" className={btn} onClick={exportWizard}>
             <Download className="size-4" /> Als Datei exportieren
@@ -416,7 +584,9 @@ function Summary() {
         </div>
       </div>
       {saved && (
-        <Notice tone="ok">Die Belegung ist jetzt aktiv und bleibt auf diesem Gerät gespeichert.</Notice>
+        <Notice tone="ok">
+          Die Belegung ist jetzt aktiv und bleibt auf diesem Gerät gespeichert.
+        </Notice>
       )}
       <div className="overflow-hidden rounded-lg border border-border">
         <table className="w-full text-left text-sm">
@@ -432,7 +602,14 @@ function Summary() {
           </thead>
           <tbody>
             {rows.map((r, i) => (
-              <tr key={r.step.id} data-status={r.status} className={cn("border-t border-border/60", r.status !== "done" && "text-muted-foreground")}>
+              <tr
+                key={r.step.id}
+                data-status={r.status}
+                className={cn(
+                  "border-t border-border/60",
+                  r.status !== "done" && "text-muted-foreground",
+                )}
+              >
                 <td className="px-3 py-1.5 font-mono tabular-nums">{i + 1}</td>
                 <td className="px-3 py-1.5 font-semibold">
                   {r.step.element}
@@ -445,7 +622,12 @@ function Summary() {
                 <td className="px-3 py-1.5 font-mono">{r.midi}</td>
                 <td className="px-3 py-1.5">{r.fn}</td>
                 <td className="px-3 py-1.5">
-                  <span className={cn("rounded px-1.5 py-0.5 text-xs font-semibold", STATUS[r.status].cls)}>
+                  <span
+                    className={cn(
+                      "rounded px-1.5 py-0.5 text-xs font-semibold",
+                      STATUS[r.status].cls,
+                    )}
+                  >
                     {STATUS[r.status].text}
                   </span>
                 </td>
@@ -476,7 +658,8 @@ function screenTargets(ctl: string): string[] {
   if (dk !== "A" && dk !== "B") return [ctl];
   const n = Number(k.slice(-1));
   if (/^hcdel\d$/.test(k)) return [`${dk}.hc${n}`];
-  if (/^pad\d$/.test(k)) return [`${dk}.${modes[dk].padMode === "hotcue" ? `hc${n}` : (PAD_LOOPS[n - 1] ?? "loopoff")}`];
+  if (/^pad\d$/.test(k))
+    return [`${dk}.${modes[dk].padMode === "hotcue" ? `hc${n}` : (PAD_LOOPS[n - 1] ?? "loopoff")}`];
   if (k === "echoToggle") return [`${dk}.echo`];
   if (k === "jogTouch" || k === "vinyl") return [`${dk}.jog`];
   if (k === "acapella") return [`${dk}.lo`, `${dk}.mid`];
@@ -492,7 +675,9 @@ function TestBar() {
 
   useEffect(() => {
     if (!hit) return;
-    const els = screenTargets(hit.ctl).flatMap((id) => [...document.querySelectorAll(`[data-ctl="${id}"]`)]);
+    const els = screenTargets(hit.ctl).flatMap((id) => [
+      ...document.querySelectorAll(`[data-ctl="${id}"]`),
+    ]);
     for (const el of els) el.classList.add("midi-hit");
     const t = setTimeout(() => {
       for (const el of els) el.classList.remove("midi-hit");
@@ -512,11 +697,19 @@ function TestBar() {
       <FlaskConical className="size-6 shrink-0 text-hot" />
       <div className="min-w-0 flex-1">
         <p className="text-base font-bold">Testmodus – bewege oder drücke etwas am Controller</p>
-        <p className="truncate font-mono text-sm text-muted-foreground" data-testid="wizard-test-hit" aria-live="polite">
-          {hit ? `${ctlLabel(hit.ctl)}  ←  ${hit.text}` : "Noch nichts empfangen. Das zugehörige Element leuchtet gelb auf."}
+        <p
+          className="truncate font-mono text-sm text-muted-foreground"
+          data-testid="wizard-test-hit"
+          aria-live="polite"
+        >
+          {hit
+            ? `${ctlLabel(hit.ctl)}  ←  ${hit.text}`
+            : "Noch nichts empfangen. Das zugehörige Element leuchtet gelb auf."}
         </p>
       </div>
-      <button type="button" className={cn(btn, primary)} onClick={stopTest}>Testmodus beenden</button>
+      <button type="button" className={cn(btn, primary)} onClick={stopTest}>
+        Testmodus beenden
+      </button>
     </div>
   );
 }
@@ -544,9 +737,12 @@ function WizardDialog() {
         >
           <header className="flex items-center gap-4 border-b border-border/60 bg-chassis px-6 py-3">
             <D.Title className="text-xl font-bold tracking-wide">Controller einrichten</D.Title>
-            {stage !== "setup" && <span className="text-base text-muted-foreground">{tpl.name}</span>}
+            {stage !== "setup" && (
+              <span className="text-base text-muted-foreground">{tpl.name}</span>
+            )}
             <D.Close className={cn(btn, "ml-auto h-9")}>
-              <X className="size-4" /> {stage === "setup" ? "Schließen" : "Abbrechen (Zwischenstand bleibt)"}
+              <X className="size-4" />{" "}
+              {stage === "setup" ? "Schließen" : "Abbrechen (Zwischenstand bleibt)"}
             </D.Close>
           </header>
           <div className="flex-1 overflow-y-auto px-6">

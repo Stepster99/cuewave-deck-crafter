@@ -27,7 +27,9 @@ registerProcessor("webdj-tap", Tap);`;
 
 let loaded: Promise<void> | null = null;
 const loadWorklet = () =>
-  (loaded ??= ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }))));
+  (loaded ??= ctx.audioWorklet.addModule(
+    URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })),
+  ));
 
 interface Session {
   node: AudioWorkletNode;
@@ -45,7 +47,8 @@ interface Session {
 
 let s: Session | null = null;
 
-const savedFormat = (): RecFormat => (localStorage.getItem("webdj-rec-format") === "mp3" ? "mp3" : "wav");
+const savedFormat = (): RecFormat =>
+  localStorage.getItem("webdj-rec-format") === "mp3" ? "mp3" : "wav";
 export const recFormat = savedFormat;
 export function setRecFormat(f: RecFormat) {
   localStorage.setItem("webdj-rec-format", f);
@@ -55,7 +58,10 @@ export function setRecFormat(f: RecFormat) {
 function concat(parts: Uint8Array[]): Uint8Array {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let o = 0;
-  for (const p of parts) (out.set(p, o), (o += p.length));
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
   return out;
 }
 
@@ -67,7 +73,9 @@ function drain(cur: Session) {
   const api = desktopApi();
   if (cur.diskId != null && api?.recWrite) {
     const id = cur.diskId;
-    cur.writing = cur.writing.then(() => api.recWrite!(id, chunk)).catch(() => log("Aufnahme: Schreibfehler"));
+    cur.writing = cur.writing
+      .then(() => api.recWrite!(id, chunk))
+      .catch(() => log("Aufnahme: Schreibfehler"));
   } else cur.memory.push(chunk);
 }
 
@@ -87,19 +95,35 @@ export async function startRecording() {
   let file: string | null = null;
   if (api?.recOpen) {
     try {
-      const r = await api.recOpen(format, name, format === "wav" ? wavHeader(ctx.sampleRate, 2, 0) : null);
-      if (r) ((diskId = r.id), (file = r.file));
+      const r = await api.recOpen(
+        format,
+        name,
+        format === "wav" ? wavHeader(ctx.sampleRate, 2, 0) : null,
+      );
+      if (r) {
+        diskId = r.id;
+        file = r.file;
+      }
     } catch {
       log("Aufnahme: Ordner nicht beschreibbar – speichere am Ende als Download");
     }
   }
-  const node = new AudioWorkletNode(ctx, "webdj-tap", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2 });
+  const node = new AudioWorkletNode(ctx, "webdj-tap", {
+    numberOfInputs: 1,
+    numberOfOutputs: 1,
+    channelCount: 2,
+  });
   const sink = ctx.createGain();
   sink.gain.value = 0; // keeps the tap running without adding sound
   master.connect(node);
   node.connect(sink).connect(ctx.destination);
   const cur: Session = {
-    node, sink, format, name, diskId, file,
+    node,
+    sink,
+    format,
+    name,
+    diskId,
+    file,
     mp3: format === "mp3" ? new Mp3Encoder(2, ctx.sampleRate, 320) : null,
     pending: [],
     memory: diskId == null && format === "wav" ? [wavHeader(ctx.sampleRate, 2, 0)] : [],
@@ -146,7 +170,9 @@ export async function stopRecording() {
   const data = concat(cur.memory);
   if (cur.format === "wav") data.set(wavHeader(ctx.sampleRate, 2, data.length - 44), 0);
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([data as BlobPart], { type: cur.format === "wav" ? "audio/wav" : "audio/mpeg" }));
+  a.href = URL.createObjectURL(
+    new Blob([data as BlobPart], { type: cur.format === "wav" ? "audio/wav" : "audio/mpeg" }),
+  );
   a.download = `${cur.name}.${cur.format}`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);

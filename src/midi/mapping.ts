@@ -84,7 +84,8 @@ export function absValue(id: string, val: number): number | null {
   const r = RANGES[id];
   if (!r) return null;
   if (isBipolar(id) && !id.endsWith(".jog") && Math.abs(val - 63.5) < 1.2) return 0;
-  if (/\.(hi|mid|lo)$/.test(id)) return val < 64 ? r.min + (val / 63) * -r.min : ((val - 64) / 63) * r.max;
+  if (/\.(hi|mid|lo)$/.test(id))
+    return val < 64 ? r.min + (val / 63) * -r.min : ((val - 64) / 63) * r.max;
   return clamp(posToValue(id, val / 127), r.min, r.max);
 }
 
@@ -96,7 +97,12 @@ export const msbKeyOf = (m: Pick<MidiMsg, "kind" | "ch" | "num">): string | unde
  * Joins the two halves of a 14-bit CC pair. `parts` keeps [MSB, LSB] per MSB key;
  * returns 0…127.99 like pitch bend, or null while no MSB has arrived yet.
  */
-export function value14(parts: Record<string, [number, number]>, key: string, half: "msb" | "lsb", val: number): number | null {
+export function value14(
+  parts: Record<string, [number, number]>,
+  key: string,
+  half: "msb" | "lsb",
+  val: number,
+): number | null {
   const p = parts[key] ?? [-1, 0];
   const next: [number, number] = half === "msb" ? [val, p[1]] : [p[0], val];
   parts[key] = next;
@@ -107,7 +113,8 @@ export function value14(parts: Record<string, [number, number]>, key: string, ha
 export const relDelta = (val: number) => (val >= 64 ? val - 128 : val);
 
 /** Signed ticks of a relative encoder in either format. */
-export const relTicks = (mode: MapMode, val: number) => (mode === "relative64" ? val - 64 : relDelta(val));
+export const relTicks = (mode: MapMode, val: number) =>
+  mode === "relative64" ? val - 64 : relDelta(val);
 
 /** Message that switches the LED of a mapped button on or off (same note/CC, 127/0). */
 export function ledMessage(key: string, on: boolean): number[] | null {
@@ -124,7 +131,11 @@ export function sanitizeMap(raw: unknown): MidiMap {
     const { ctl, mode, invert } = v as { ctl?: unknown; mode?: unknown; invert?: unknown };
     if (
       typeof ctl === "string" &&
-      (mode === "button" || mode === "abs" || mode === "abs14" || mode === "relative" || mode === "relative64")
+      (mode === "button" ||
+        mode === "abs" ||
+        mode === "abs14" ||
+        mode === "relative" ||
+        mode === "relative64")
     )
       out[k] = invert === true ? { ctl, mode, invert: true } : { ctl, mode };
   }

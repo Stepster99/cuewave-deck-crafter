@@ -3,8 +3,14 @@ import { useEffect } from "react";
 import { initApp } from "@/app/init";
 import { hasMidi, hasSinkId } from "@/audio/engine";
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/store";
@@ -17,9 +23,15 @@ import { Wizard } from "./Wizard";
 
 function BrowserBanner() {
   if (hasMidi && hasSinkId) return null;
-  const missing = [!hasMidi && "MIDI-Controller", !hasSinkId && "die Auswahl der Audio-Ausgänge"].filter(Boolean);
+  const missing = [
+    !hasMidi && "MIDI-Controller",
+    !hasSinkId && "die Auswahl der Audio-Ausgänge",
+  ].filter(Boolean);
   return (
-    <div role="alert" className="flex items-center gap-2 bg-cue px-3.5 py-1.5 text-xs font-semibold text-primary-foreground">
+    <div
+      role="alert"
+      className="flex items-center gap-2 bg-cue px-3.5 py-1.5 text-xs font-semibold text-primary-foreground"
+    >
       <TriangleAlert className="size-4 shrink-0" />
       Dieser Browser unterstützt {missing.join(" und ")} nicht. Bitte Chrome oder Edge verwenden.
     </div>
@@ -52,7 +64,10 @@ export default function DjApp() {
   return (
     <div
       style={fit}
-      className={cn("flex flex-col overflow-hidden bg-background text-foreground", learn && "learn-mode")}
+      className={cn(
+        "flex flex-col overflow-hidden bg-background text-foreground",
+        learn && "learn-mode",
+      )}
     >
       <BrowserBanner />
       <Header />

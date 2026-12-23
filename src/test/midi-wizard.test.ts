@@ -1,10 +1,34 @@
 import { describe, expect, it } from "vitest";
 import { toggleKill } from "@/controls/modes";
-import { lookup, msbKeyOf, parseMidi, relTicks, sanitizeProfile, value14, type MidiMsg } from "@/midi/mapping";
+import {
+  lookup,
+  msbKeyOf,
+  parseMidi,
+  relTicks,
+  sanitizeProfile,
+  value14,
+  type MidiMsg,
+} from "@/midi/mapping";
 import preset from "@/midi/presets/numark-mixtrack-go.json";
 import {
-  applyHit, detect, fallbackHit, genericSteps, isShiftMsg, ledKeys, newState, profileOf, sameAsUnshifted,
-  sanitizeSteps, seek, skipStep, stateFromProfile, summary, toPreset, type Buf, type Step, type WizardState,
+  applyHit,
+  detect,
+  fallbackHit,
+  genericSteps,
+  isShiftMsg,
+  ledKeys,
+  newState,
+  profileOf,
+  sameAsUnshifted,
+  sanitizeSteps,
+  seek,
+  skipStep,
+  stateFromProfile,
+  summary,
+  toPreset,
+  type Buf,
+  type Step,
+  type WizardState,
 } from "@/midi/wizard";
 
 const STEPS = sanitizeSteps(preset.steps);
@@ -35,8 +59,16 @@ const step = (id: string) => {
 
 /** The element a SHIFT step is pressed on. */
 const baseOf = (id: string) =>
-  id === "shift.filterlow" ? "A.load" : id === "shift.vinyl" ? "B.load"
-    : id.replace("shift.", "").replace("hcdel", "hc").replace("stutter", "play").replace("toStart", "cue").replace("keylock", "sync");
+  id === "shift.filterlow"
+    ? "A.load"
+    : id === "shift.vinyl"
+      ? "B.load"
+      : id
+          .replace("shift.", "")
+          .replace("hcdel", "hc")
+          .replace("stutter", "play")
+          .replace("toStart", "cue")
+          .replace("keylock", "sync");
 
 /** A controller that sends its own key for every element (channel 0 = deck A, 1 = deck B, 2 = mixer). */
 function messagesFor(s: Step, i: number): MidiMsg[] {
@@ -97,7 +129,11 @@ describe("setup assistant: detection", () => {
 
   it("supports 14-bit pitch bend on a fader", () => {
     const pitch = step("A.pitch");
-    const r = feed(newState("x"), pitch, [msg([0xe0, 0, 10]), msg([0xe0, 0, 60]), msg([0xe0, 0, 120])]);
+    const r = feed(newState("x"), pitch, [
+      msg([0xe0, 0, 10]),
+      msg([0xe0, 0, 60]),
+      msg([0xe0, 0, 120]),
+    ]);
     expect(state(r).map["pb:0:0"]).toEqual({ ctl: "A.pitch", mode: "abs" });
   });
 });
@@ -113,7 +149,10 @@ describe("setup assistant: complete run for the Numark Mixtrack GO", () => {
 
   it("assigns every function and marks skipped hardware knobs", () => {
     expect(rows.filter((r) => r.status === "open")).toEqual([]);
-    expect(rows.filter((r) => r.status === "skipped").map((r) => r.step.element)).toEqual(["MAIN LEVEL", "CUE LEVEL"]);
+    expect(rows.filter((r) => r.status === "skipped").map((r) => r.step.element)).toEqual([
+      "MAIN LEVEL",
+      "CUE LEVEL",
+    ]);
     const targets = new Set(Object.values(st.map).map((m) => m.ctl));
     for (const s of STEPS) if (s.ctl && !s.skipHint) expect(targets.has(s.ctl), s.id).toBe(true);
     expect(st.shift.length).toBe(2);
@@ -129,13 +168,27 @@ describe("setup assistant: complete run for the Numark Mixtrack GO", () => {
   });
 
   it("export and import give back the same setup", () => {
-    const file = JSON.parse(JSON.stringify(toPreset({ ...st, ledFeedback: false }, "Numark Mixtrack GO", "Numark Mixtrack GO", STEPS)));
-    expect(Object.keys(file)).toEqual(["name", "controller", "steps", "map", "shift", "ledFeedback"]);
+    const file = JSON.parse(
+      JSON.stringify(
+        toPreset({ ...st, ledFeedback: false }, "Numark Mixtrack GO", "Numark Mixtrack GO", STEPS),
+      ),
+    );
+    expect(Object.keys(file)).toEqual([
+      "name",
+      "controller",
+      "steps",
+      "map",
+      "shift",
+      "ledFeedback",
+    ]);
     expect(sanitizeSteps(file.steps)).toEqual(STEPS);
     expect(sanitizeProfile(file)).toEqual({ map: st.map, shift: st.shift, ledFeedback: false });
     expect(profileOf(st).ledFeedback).toBe(true);
     // an old file with a bare mapping still loads
-    expect(sanitizeProfile({ "note:0:1": { ctl: "A.play", mode: "button" } })).toMatchObject({ shift: [], ledFeedback: true });
+    expect(sanitizeProfile({ "note:0:1": { ctl: "A.play", mode: "button" } })).toMatchObject({
+      shift: [],
+      ledFeedback: true,
+    });
     expect(ledKeys(st.map).every((k) => !k.startsWith("shift+"))).toBe(true);
   });
 });
@@ -156,7 +209,7 @@ describe("setup assistant: findings of the first hardware run", () => {
     expect(step("hpvol").skipHint).toBeTruthy();
   });
 
-  it("\"only missing elements\": the complete preset leaves nothing open", () => {
+  it('"only missing elements": the complete preset leaves nothing open', () => {
     const st = start();
     expect(st.todo).toEqual([]);
     expect(st.results["master"]).toEqual({ status: "skipped" });
@@ -198,11 +251,22 @@ describe("setup assistant: findings of the first hardware run", () => {
   it("pitch fader as 14-bit CC pair becomes one element (abs14) under the MSB", () => {
     const pitch = step("A.pitch");
     const pair = (msb: number, lsb: number) => [cc(0, 9, msb), cc(0, 41, lsb)];
-    const r = feed(start(), pitch, [...pair(64, 0), ...pair(64, 50), ...pair(65, 10), ...pair(66, 90)]);
+    const r = feed(start(), pitch, [
+      ...pair(64, 0),
+      ...pair(64, 50),
+      ...pair(65, 10),
+      ...pair(66, 90),
+    ]);
     expect(state(r).map["cc:0:9"]).toEqual({ ctl: "A.pitch", mode: "abs14" });
     expect(state(r).map["cc:0:41"]).toBeUndefined();
     // LSB first works as well
-    const r2 = feed(start(), pitch, [cc(0, 41, 5), cc(0, 9, 64), cc(0, 41, 60), cc(0, 9, 64), cc(0, 41, 110)]);
+    const r2 = feed(start(), pitch, [
+      cc(0, 41, 5),
+      cc(0, 9, 64),
+      cc(0, 41, 60),
+      cc(0, 9, 64),
+      cc(0, 41, 110),
+    ]);
     expect(state(r2).map["cc:0:9"]?.mode).toBe("abs14");
     expect(sanitizeProfile({ map: state(r).map }).map["cc:0:9"]?.mode).toBe("abs14");
   });
@@ -218,19 +282,27 @@ describe("setup assistant: findings of the first hardware run", () => {
   });
 
   it("pitch bend is assigned even when other messages come in between", () => {
-    const r = feed(start(), step("B.pitch"), [msg([0xe1, 0, 10]), cc(3, 50, 1), msg([0xe1, 0, 60]), cc(3, 51, 1), msg([0xe1, 0, 120])]);
+    const r = feed(start(), step("B.pitch"), [
+      msg([0xe1, 0, 10]),
+      cc(3, 50, 1),
+      msg([0xe1, 0, 60]),
+      cc(3, 51, 1),
+      msg([0xe1, 0, 120]),
+    ]);
     expect(state(r).map["pb:1:0"]).toEqual({ ctl: "B.pitch", mode: "abs" });
   });
 
   it("fallback: without a clear winner the most frequent CC / pitch bend is taken", () => {
     const pitch = step("A.pitch");
     let buf: Buf | null = null;
-    for (const m of [cc(0, 9, 64), cc(0, 41, 3), cc(0, 9, 64), cc(0, 41, 3), cc(2, 7, 1)]) buf = detect(pitch, buf, m).buf;
+    for (const m of [cc(0, 9, 64), cc(0, 41, 3), cc(0, 9, 64), cc(0, 41, 3), cc(2, 7, 1)])
+      buf = detect(pitch, buf, m).buf;
     expect(fallbackHit(pitch, buf)).toEqual({ key: "cc:0:9", mode: "abs14" });
     expect(fallbackHit(pitch, detect(pitch, null, cc(2, 7, 1)).buf)).toBeUndefined(); // a single value is not enough
     expect(fallbackHit(step("A.play"), buf)).toBeUndefined();
     let pb: Buf | null = null;
-    for (const m of [msg([0xe0, 0, 64]), msg([0xe0, 1, 64]), cc(2, 7, 1)]) pb = detect(pitch, pb, m).buf;
+    for (const m of [msg([0xe0, 0, 64]), msg([0xe0, 1, 64]), cc(2, 7, 1)])
+      pb = detect(pitch, pb, m).buf;
     expect(fallbackHit(pitch, pb)).toEqual({ key: "pb:0:0", mode: "abs" });
   });
 });
@@ -245,7 +317,9 @@ describe("setup assistant: special cases", () => {
 
   it("asks before a message is given to a second element", () => {
     const st = state(feed(newState("x"), step("A.play"), [noteOn(0, 11)]));
-    expect(feed(st, step("A.cue"), [noteOn(0, 11)])).toEqual({ conflict: { key: "note:0:11", ctl: "A.play" } });
+    expect(feed(st, step("A.cue"), [noteOn(0, 11)])).toEqual({
+      conflict: { key: "note:0:11", ctl: "A.play" },
+    });
     const forced = state(feed(st, step("A.cue"), [noteOn(0, 11)], false, true));
     expect(forced.map["note:0:11"]?.ctl).toBe("A.cue");
     expect(forced.results["A.play"]).toBeUndefined(); // open again
@@ -262,14 +336,21 @@ describe("setup assistant: special cases", () => {
     st = state(feed(st, step("A.padMode"), [msg([0x90, 100, 127])]));
     expect(st.map[SHIFT_A]?.ctl).toBe("A.padMode");
     expect(st.shift).toEqual([SHIFT_A]);
-    expect(feed(st, step("A.play"), [msg([0x90, 100, 127])])).toMatchObject({ conflict: { ctl: "shift" } });
+    expect(feed(st, step("A.play"), [msg([0x90, 100, 127])])).toMatchObject({
+      conflict: { ctl: "shift" },
+    });
   });
 
   it("pads with the same keys in every mode are handled by the app's pad mode", () => {
     let st = newState("x");
     for (let n = 1; n <= 4; n++) st = state(feed(st, step(`A.hc${n}`), [noteOn(0, 20 + n)]));
     st = state(feed(st, step("A.loop1"), [noteOn(0, 21)]));
-    expect([1, 2, 3, 4].map((n) => st.map[`note:0:${20 + n}`]?.ctl)).toEqual(["A.pad1", "A.pad2", "A.pad3", "A.pad4"]);
+    expect([1, 2, 3, 4].map((n) => st.map[`note:0:${20 + n}`]?.ctl)).toEqual([
+      "A.pad1",
+      "A.pad2",
+      "A.pad3",
+      "A.pad4",
+    ]);
     expect(st.results["A.sampler3"]).toEqual({ status: "done", note: "shared" });
     const i = STEPS.findIndex((s) => s.id === "A.loop1");
     expect(STEPS[seek(st, STEPS, i, 1)]?.pad?.deck).not.toBe("A"); // remaining pad steps of deck A are skipped
@@ -279,7 +360,8 @@ describe("setup assistant: special cases", () => {
   it("the generic template covers every on-screen control once", () => {
     const g = genericSteps();
     expect(new Set(g.map((s) => s.id)).size).toBe(g.length);
-    for (const id of ["A.play", "B.vol", "xfader", "lib.scroll", "A.jog"]) expect(g.some((s) => s.ctl === id)).toBe(true);
+    for (const id of ["A.play", "B.vol", "xfader", "lib.scroll", "A.jog"])
+      expect(g.some((s) => s.ctl === id)).toBe(true);
   });
 });
 
@@ -288,17 +370,27 @@ describe("ACAPEL / INSTRU", () => {
     const eq = { lo: 3, mid: -2 };
     const a = toggleKill(null, "acapella", eq);
     expect(a).toMatchObject({ lo: -24, mid: -24 });
-    expect(toggleKill(a.kill, "acapella", { lo: -24, mid: -24 })).toEqual({ kill: null, lo: 3, mid: -2 });
+    expect(toggleKill(a.kill, "acapella", { lo: -24, mid: -24 })).toEqual({
+      kill: null,
+      lo: 3,
+      mid: -2,
+    });
     const i = toggleKill(a.kill, "instru", { lo: -24, mid: -24 });
     expect(i).toMatchObject({ lo: 3, mid: -24 });
-    expect(toggleKill(i.kill, "instru", { lo: 3, mid: -24 })).toEqual({ kill: null, lo: 3, mid: -2 });
+    expect(toggleKill(i.kill, "instru", { lo: 3, mid: -24 })).toEqual({
+      kill: null,
+      lo: 3,
+      mid: -2,
+    });
   });
 });
 
 describe("Mixtrack GO pitch faders", () => {
   it("are inverted 14-bit pairs on CC 9/41 and the flag survives import", async () => {
     const { sanitizeMap, absValue } = await import("@/midi/mapping");
-    const preset = (await import("@/midi/presets/numark-mixtrack-go.json")).default as { map: Record<string, unknown> };
+    const preset = (await import("@/midi/presets/numark-mixtrack-go.json")).default as {
+      map: Record<string, unknown>;
+    };
     const map = sanitizeMap(preset.map);
     expect(map["cc:0:9"]).toEqual({ ctl: "A.pitch", mode: "abs14", invert: true });
     expect(map["cc:1:9"]).toEqual({ ctl: "B.pitch", mode: "abs14", invert: true });
@@ -310,14 +402,22 @@ describe("Mixtrack GO pitch faders", () => {
 describe("Mixtrack GO preset 1.0.3", () => {
   it("has every SHIFT function, Deck B like Deck A (PLAY 4, CUE 5)", async () => {
     const { sanitizeMap } = await import("@/midi/mapping");
-    const preset = (await import("@/midi/presets/numark-mixtrack-go.json")).default as { map: Record<string, unknown> };
+    const preset = (await import("@/midi/presets/numark-mixtrack-go.json")).default as {
+      map: Record<string, unknown>;
+    };
     const map = sanitizeMap(preset.map);
-    for (const [ch, d] of [["0", "A"], ["1", "B"]]) {
+    for (const [ch, d] of [
+      ["0", "A"],
+      ["1", "B"],
+    ]) {
       expect(map[`note:${ch}:3`]?.ctl).toBe(`${d}.keylock`);
       expect(map[`note:${ch}:4`]?.ctl).toBe(`${d}.stutter`);
       expect(map[`note:${ch}:5`]?.ctl).toBe(`${d}.toStart`);
     }
-    for (const [ch, d] of [["4", "A"], ["5", "B"]])
+    for (const [ch, d] of [
+      ["4", "A"],
+      ["5", "B"],
+    ])
       for (const n of [1, 2, 3, 4]) expect(map[`note:${ch}:${27 + n}`]?.ctl).toBe(`${d}.hcdel${n}`);
     expect(Object.keys(map).some((k) => k.startsWith("shift+"))).toBe(false);
   });

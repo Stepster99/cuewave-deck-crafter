@@ -1,19 +1,9 @@
-# Welcome to your Lovable project
+# WebDJ Pro
 
-> **Arbeitszweig:** Die Desktop-App wird auf dem Zweig `desktop` weiterentwickelt und von dort veröffentlicht
-> (Actions → Release → „Run workflow“ mit Branch `desktop`). `main` ist mit Lovable verbunden und bleibt
-> vorerst auf dem Stand von Version 1.0.3.
+Professionelle 2-Deck-DJ-Software für Windows (Electron), mit MIDI-Controllern und automatischen Updates.
 
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+> **Arbeitszweig:** Entwickelt und veröffentlicht wird auf dem Zweig `desktop`
+> (Actions → Release → „Run workflow“ mit Branch `desktop`). `main` bleibt auf dem Stand von Version 1.0.3.
 
 ## Development
 
@@ -87,7 +77,6 @@ Hinweise:
 - Einmalig prüfen: **Settings → Actions → General** → Actions sind erlaubt. Ein eigenes Token ist nicht nötig, der Workflow nutzt das automatische `GITHUB_TOKEN`.
 - Eine Version kann nur einmal veröffentlicht werden; für jede Veröffentlichung die Nummer erhöhen.
 - Beim manuellen Start lässt sich „Zusätzlich macOS und Linux bauen“ ankreuzen (optional, ungetestet).
-- `repository` in `package.json` enthält einen Platzhalter (`DEIN-GITHUB-NAME`). Für den Workflow spielt er keine Rolle (dort wird das echte Repository eingesetzt); nur wer lokal mit `npm run electron:build` baut und Updates will, trägt dort sein Repository ein.
 - Der Ordner `release/` (lokale Build-Ausgabe) gehört in `.gitignore`: dort die Zeile `release` ergänzen.
 
 ## Built with

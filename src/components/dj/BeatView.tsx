@@ -68,7 +68,8 @@ export function BeatView({ id }: { id: DeckId }) {
       }
     }
     g.fillStyle = COL.hot;
-    for (const h of dk.hot) if (h != null && Math.abs(h - pos) < SPAN) g.fillRect(x(h) - 1, 0, 3, H);
+    for (const h of dk.hot)
+      if (h != null && Math.abs(h - pos) < SPAN) g.fillRect(x(h) - 1, 0, 3, H);
     if (Math.abs(dk.cuePt - pos) < SPAN) {
       g.fillStyle = COL.cue;
       g.fillRect(x(dk.cuePt) - 1, 0, 3, H);
@@ -79,7 +80,9 @@ export function BeatView({ id }: { id: DeckId }) {
     // are the beats in time with the other deck?
     const o = decks[otherDeck(id)];
     if (dk.playing && o.playing && dk.bpm && o.bpm) {
-      const ms = Math.round((beatOffset(pos, dk.beatLen(), dk.grid, o.pos(), o.beatLen(), o.grid) / dk.rate) * 1000);
+      const ms = Math.round(
+        (beatOffset(pos, dk.beatLen(), dk.grid, o.pos(), o.beatLen(), o.grid) / dk.rate) * 1000,
+      );
       setText(sync.current, Math.abs(ms) <= 15 ? "im Takt" : `${ms > 0 ? "+" : ""}${ms} ms`);
       sync.current?.setAttribute("data-ok", String(Math.abs(ms) <= 15));
     } else setText(sync.current, "");

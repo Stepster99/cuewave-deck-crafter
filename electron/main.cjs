@@ -26,11 +26,14 @@ const ALLOWED = new Set(["midi", "midiSysex", "media", "speaker-selection"]);
 // The port fixes the origin, and saved data (library, mappings) belongs to the origin:
 // keep the product name unchanged across versions.
 app.setName("WebDJ Pro");
-const PORT = 20000 + ([...app.getName()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % 12000);
+const PORT =
+  20000 + ([...app.getName()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % 12000);
 const HOST = `127.0.0.1:${PORT}`;
 // Installed app: this file is dist/electron/main.cjs (bundled). From source: electron/main.cjs.
 const BUNDLED = path.basename(path.dirname(__dirname)) === "dist";
-const CLIENT = BUNDLED ? path.join(__dirname, "..", "client") : path.join(__dirname, "..", "dist", "client");
+const CLIENT = BUNDLED
+  ? path.join(__dirname, "..", "client")
+  : path.join(__dirname, "..", "dist", "client");
 const PRELOAD = path.join(__dirname, "preload.cjs");
 const APP_URL = DEV ? DEV_URL : `http://${HOST}/`;
 
@@ -40,7 +43,10 @@ function updateLog() {
   const write = (level) => (message) => {
     try {
       if (fs.existsSync(file) && fs.statSync(file).size > 512 * 1024) fs.rmSync(file);
-      fs.appendFileSync(file, `${new Date().toISOString()} ${level} ${typeof message === "string" ? message : String(message?.stack ?? message)}\n`);
+      fs.appendFileSync(
+        file,
+        `${new Date().toISOString()} ${level} ${typeof message === "string" ? message : String(message?.stack ?? message)}\n`,
+      );
     } catch {
       /* logging must never stop the app */
     }
@@ -68,7 +74,8 @@ function setupUpdater() {
     enabled: Boolean(autoUpdater),
     getWindow: () => BrowserWindow.getAllWindows()[0] ?? null,
     send: (status) => {
-      for (const win of BrowserWindow.getAllWindows()) win.webContents.send("desktop:status", status);
+      for (const win of BrowserWindow.getAllWindows())
+        win.webContents.send("desktop:status", status);
     },
   });
   try {
@@ -87,8 +94,12 @@ function own(event) {
   }
 }
 ipcMain.handle("desktop:version", (event) => (own(event) ? app.getVersion() : ""));
-ipcMain.handle("desktop:status", (event) => (own(event) && updater ? updater.status() : { state: "disabled" }));
-ipcMain.handle("desktop:check", (event) => (own(event) && updater ? updater.check() : { state: "disabled" }));
+ipcMain.handle("desktop:status", (event) =>
+  own(event) && updater ? updater.status() : { state: "disabled" },
+);
+ipcMain.handle("desktop:check", (event) =>
+  own(event) && updater ? updater.check() : { state: "disabled" },
+);
 require("./recorder.cjs").registerRecorder({ app, ipcMain, shell, own });
 require("./tracks.cjs").registerTracks({ ipcMain, own, streaming: !DEV });
 
@@ -114,7 +125,8 @@ function createWindow() {
 app.on("web-contents-created", (_event, contents) => {
   contents.setWindowOpenHandler(({ url }) => {
     const own = `${URL.parse(contents.getURL())?.origin}/`;
-    if (url === "about:blank" || url.startsWith(own) || url.startsWith(`blob:${own}`)) return { action: "allow" };
+    if (url === "about:blank" || url.startsWith(own) || url.startsWith(`blob:${own}`))
+      return { action: "allow" };
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: "deny" };
   });
@@ -139,7 +151,10 @@ app.whenReady().then(() => {
   }
   const server = createStaticServer(CLIENT, HOST, require("./tracks.cjs").trackFile);
   server.once("error", (error) => {
-    dialog.showErrorBox(app.getName(), `Start nicht möglich: Port ${PORT} ist belegt (${error.code}).`);
+    dialog.showErrorBox(
+      app.getName(),
+      `Start nicht möglich: Port ${PORT} ist belegt (${error.code}).`,
+    );
     app.quit();
   });
   server.listen(PORT, "127.0.0.1", createWindow);

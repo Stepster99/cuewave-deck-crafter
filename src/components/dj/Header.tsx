@@ -1,11 +1,27 @@
-import { ChevronDown, Circle, Download, FolderOpen, Gamepad2, Speaker, Trash2, Upload, Wand2 } from "lucide-react";
+import {
+  ChevronDown,
+  Circle,
+  Download,
+  FolderOpen,
+  Gamepad2,
+  Speaker,
+  Trash2,
+  Upload,
+  Wand2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { revealLastRecording, setRecFormat, toggleRecording } from "@/audio/recorder";
 import { recTime } from "@/audio/wav";
 import { desktopApi } from "@/desktop/bridge";
 import { chooseHeadphoneOutput, chooseMasterOutput, unlockDevices } from "@/audio/outputs";
 import {
-  audioStats, bufferSize, MAX_SPEAKER_DELAY, savedSpeakerDelay, setBufferSize, setSpeakerDelay, startClickTest,
+  audioStats,
+  bufferSize,
+  MAX_SPEAKER_DELAY,
+  savedSpeakerDelay,
+  setBufferSize,
+  setSpeakerDelay,
+  startClickTest,
   type BufferSize,
 } from "@/audio/engine";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -13,7 +29,13 @@ import { setQuantize } from "@/controls/actions";
 import { HIDDEN_CTLS, HIDDEN_LABELS } from "@/controls/defs";
 import { cn } from "@/lib/utils";
 import {
-  applyPreset, clearMap, exportMap, importMap, selectLearn, setMidiInput, toggleLearn,
+  applyPreset,
+  clearMap,
+  exportMap,
+  importMap,
+  selectLearn,
+  setMidiInput,
+  toggleLearn,
 } from "@/midi/midi";
 import { PRESETS } from "@/midi/presets";
 import { openWizard } from "@/midi/wizardRun";
@@ -47,7 +69,9 @@ export function Header() {
   const outHp = useStore((s) => s.outHp);
   const devs = outputs.map((o) => ({ value: o.id, label: o.label }));
   const file = useRef<HTMLInputElement>(null);
-  const hidden = (HIDDEN_CTLS as readonly string[]).includes(learnTarget ?? "") ? (learnTarget ?? "") : "";
+  const hidden = (HIDDEN_CTLS as readonly string[]).includes(learnTarget ?? "")
+    ? (learnTarget ?? "")
+    : "";
 
   return (
     <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border/60 bg-chassis px-3">
@@ -61,7 +85,8 @@ export function Header() {
 
       <Popover>
         <PopoverTrigger className={btn}>
-          <Gamepad2 className="size-3.5" /> Controller <span className="font-mono text-muted-foreground">{mapCount}</span>
+          <Gamepad2 className="size-3.5" /> Controller{" "}
+          <span className="font-mono text-muted-foreground">{mapCount}</span>
           <ChevronDown className="size-3" />
         </PopoverTrigger>
         <PopoverContent align="start" className="flex w-64 flex-col gap-2 p-3">
@@ -70,7 +95,10 @@ export function Header() {
               label="MIDI-Eingang"
               value={midiIn}
               onChange={setMidiInput}
-              options={[{ value: "*", label: "Alle MIDI-Eingänge" }, ...inputs.map((i) => ({ value: i.id, label: i.label }))]}
+              options={[
+                { value: "*", label: "Alle MIDI-Eingänge" },
+                ...inputs.map((i) => ({ value: i.id, label: i.label })),
+              ]}
             />
           </Label>
           <Label text="Vorlage">
@@ -78,7 +106,10 @@ export function Header() {
               label="Vorlage laden"
               value=""
               onChange={(v) => void applyPreset(v)}
-              options={PRESETS.filter((p) => Object.keys(p.map).length).map((p) => ({ value: p.id, label: p.name }))}
+              options={PRESETS.filter((p) => Object.keys(p.map).length).map((p) => ({
+                value: p.id,
+                label: p.name,
+              }))}
               placeholder="Vorlage laden…"
             />
           </Label>
@@ -86,13 +117,28 @@ export function Header() {
             <Wand2 className="size-3.5" /> Controller einrichten
           </button>
           <div className="grid grid-cols-3 gap-1.5">
-            <button type="button" onClick={exportMap} className={cn(btn, "justify-center px-1")} title="Mapping als JSON exportieren">
+            <button
+              type="button"
+              onClick={exportMap}
+              className={cn(btn, "justify-center px-1")}
+              title="Mapping als JSON exportieren"
+            >
               <Download className="size-3.5" /> Export
             </button>
-            <button type="button" onClick={() => file.current?.click()} className={cn(btn, "justify-center px-1")} title="Mapping aus JSON importieren">
+            <button
+              type="button"
+              onClick={() => file.current?.click()}
+              className={cn(btn, "justify-center px-1")}
+              title="Mapping aus JSON importieren"
+            >
               <Upload className="size-3.5" /> Import
             </button>
-            <button type="button" onClick={() => void clearMap()} className={cn(btn, "justify-center px-1")} title="Alle Zuweisungen löschen">
+            <button
+              type="button"
+              onClick={() => void clearMap()}
+              className={cn(btn, "justify-center px-1")}
+              title="Alle Zuweisungen löschen"
+            >
               <Trash2 className="size-3.5" /> Löschen
             </button>
           </div>
@@ -172,7 +218,11 @@ export function Header() {
         </PopoverContent>
       </Popover>
 
-      <span role="status" className="mx-2 min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground" title={logLine}>
+      <span
+        role="status"
+        className="mx-2 min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground"
+        title={logLine}
+      >
         {logLine}
       </span>
       <DesktopUpdate />
@@ -201,13 +251,27 @@ export function Header() {
         type="button"
         aria-pressed={recording}
         onClick={toggleRecording}
-        className={cn(btn, "min-w-[76px] justify-center", recording && "border-rec bg-rec text-foreground")}
+        className={cn(
+          btn,
+          "min-w-[76px] justify-center",
+          recording && "border-rec bg-rec text-foreground",
+        )}
       >
-        <Circle className={cn("size-3 fill-rec text-rec", recording && "animate-pulse fill-foreground text-foreground")} />
+        <Circle
+          className={cn(
+            "size-3 fill-rec text-rec",
+            recording && "animate-pulse fill-foreground text-foreground",
+          )}
+        />
         {recording && recStart ? recTime(Date.now() - recStart) : "REC"}
       </button>
       {!recording && lastRecording && desktopApi()?.recReveal && (
-        <button type="button" onClick={revealLastRecording} className={btn} title={`Aufnahme zeigen: ${lastRecording}`}>
+        <button
+          type="button"
+          onClick={revealLastRecording}
+          className={btn}
+          title={`Aufnahme zeigen: ${lastRecording}`}
+        >
           <FolderOpen className="size-3.5" />
         </button>
       )}
@@ -240,7 +304,11 @@ function SpeakerDelay() {
         aria-pressed={testing}
         onClick={() => setTesting(!testing)}
         title="Klick auf Lautsprechern und Kopfhörer: Regler schieben, bis beide genau zusammenfallen"
-        className={cn(btn, "justify-center normal-case tracking-normal text-foreground", testing && "border-primary bg-primary/20 text-primary")}
+        className={cn(
+          btn,
+          "justify-center normal-case tracking-normal text-foreground",
+          testing && "border-primary bg-primary/20 text-primary",
+        )}
       >
         {testing ? "Test-Klick stoppen" : "Test-Klick auf beiden abspielen"}
       </button>

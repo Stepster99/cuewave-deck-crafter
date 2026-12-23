@@ -54,7 +54,12 @@ export interface WizardState {
 }
 
 export const newState = (preset: string): WizardState => ({
-  preset, index: 0, results: {}, map: {}, shift: [], ledFeedback: null,
+  preset,
+  index: 0,
+  results: {},
+  map: {},
+  shift: [],
+  ledFeedback: null,
 });
 
 // ---- detection -------------------------------------------------------------
@@ -79,7 +84,8 @@ export function encoderMode(vals: number[]): MapMode {
 }
 
 /** How many values the busiest key of the step has delivered. */
-export const progress = (buf: Buf | null) => Math.max(0, ...Object.values(buf ?? {}).map((v) => v.length));
+export const progress = (buf: Buf | null) =>
+  Math.max(0, ...Object.values(buf ?? {}).map((v) => v.length));
 
 /** The two keys of a possible 14-bit CC pair (MSB on CC 0…31, LSB on CC + 32). */
 function pairOf(key: string): { msb: string; other: string } | null {
@@ -147,7 +153,7 @@ function isPadMode(step: Step) {
   return !!step.ctl?.endsWith(".padMode");
 }
 
-const without = <T,>(rec: Record<string, T>, key: string) => {
+const without = <T>(rec: Record<string, T>, key: string) => {
   const next = { ...rec };
   delete next[key];
   return next;
@@ -203,7 +209,12 @@ export interface Conflict {
  * returns a conflict; `force` overwrites it.
  */
 export function applyHit(
-  st: WizardState, steps: Step[], step: Step, hit: Hit, shiftHeld: boolean, force = false,
+  st: WizardState,
+  steps: Step[],
+  step: Step,
+  hit: Hit,
+  shiftHeld: boolean,
+  force = false,
 ): { state: WizardState } | { conflict: Conflict } {
   const base = clearStep(st, step);
   const done = (s: WizardState, key: string): { state: WizardState } => ({
@@ -251,7 +262,8 @@ function dropShift(st: WizardState, key: string): WizardState {
 
 /** Next / previous step, jumping over pad steps the app took over ("shared") and steps that are not to do. */
 export function seek(st: WizardState, steps: Step[], from: number, dir: 1 | -1): number {
-  const jump = (id: string) => st.results[id]?.note === "shared" || (!!st.todo && !st.todo.includes(id));
+  const jump = (id: string) =>
+    st.results[id]?.note === "shared" || (!!st.todo && !st.todo.includes(id));
   let i = from + dir;
   while (i >= 0 && i < steps.length && jump(steps[i]?.id ?? "")) i += dir;
   if (i < 0) return Math.min(from, steps.length); // nothing before: stay
@@ -289,13 +301,16 @@ export function stateFromProfile(preset: string, steps: Step[], p: Profile): Wiz
 export function keyText(key: string): string {
   const shift = key.startsWith(SHIFT);
   const [kind, ch, num] = (shift ? key.slice(SHIFT.length) : key).split(":");
-  const body =
-    kind === "pb" ? "Pitchbend" : `${kind === "note" ? "Note" : "CC"} ${num}`;
+  const body = kind === "pb" ? "Pitchbend" : `${kind === "note" ? "Note" : "CC"} ${num}`;
   return `${shift ? "SHIFT + " : ""}${body} · Kanal ${Number(ch) + 1}`;
 }
 
 const MODE_TEXT: Record<MapMode, string> = {
-  button: "Taste", abs: "Regler", abs14: "Regler (14 Bit)", relative: "Encoder (1/127)", relative64: "Encoder (63/65)",
+  button: "Taste",
+  abs: "Regler",
+  abs14: "Regler (14 Bit)",
+  relative: "Encoder (1/127)",
+  relative64: "Encoder (63/65)",
 };
 
 export interface Row {
@@ -309,9 +324,15 @@ export function summary(st: WizardState, steps: Step[]): Row[] {
   return steps.map((step) => {
     const r = st.results[step.id];
     if (!r) return { step, status: "open", midi: "–", fn: step.fn };
-    if (r.status === "skipped") return { step, status: "skipped", midi: "übersprungen", fn: step.fn };
+    if (r.status === "skipped")
+      return { step, status: "skipped", midi: "übersprungen", fn: step.fn };
     if (r.note === "shared")
-      return { step, status: "done", midi: "gleiche Tasten wie HOT CUE", fn: step.ctl ? "über Pad-Modus in der App" : step.fn };
+      return {
+        step,
+        status: "done",
+        midi: "gleiche Tasten wie HOT CUE",
+        fn: step.ctl ? "über Pad-Modus in der App" : step.fn,
+      };
     const now = r.key && step.kind !== "shiftkey" ? st.map[r.key]?.ctl : undefined;
     return {
       step,
@@ -329,12 +350,17 @@ export const ledKeys = (map: MidiMap) =>
     .map(([k]) => k);
 
 export const profileOf = (st: WizardState): Profile => ({
-  map: st.map, shift: st.shift, ledFeedback: st.ledFeedback !== false,
+  map: st.map,
+  shift: st.shift,
+  ledFeedback: st.ledFeedback !== false,
 });
 
 /** A finished preset file: drop it into src/midi/presets/ as it is. */
 export const toPreset = (st: WizardState, name: string, controller: string, steps: Step[]) => ({
-  name, controller, steps, ...profileOf(st),
+  name,
+  controller,
+  steps,
+  ...profileOf(st),
 });
 
 // ---- step lists ------------------------------------------------------------
@@ -350,14 +376,20 @@ export function sanitizeSteps(raw: unknown): Step[] {
     if (!r || typeof r !== "object") continue;
     const o = r as Record<string, unknown>;
     const { id, ctl, kind, text, pad } = o;
-    if (typeof id !== "string" || typeof text !== "string" || !KINDS.includes(kind as string)) continue;
+    if (typeof id !== "string" || typeof text !== "string" || !KINDS.includes(kind as string))
+      continue;
     const step: Step = {
       id,
       ctl: typeof ctl === "string" ? ctl : null,
       kind: kind as StepKind,
       text,
       element: typeof o["element"] === "string" ? o["element"] : id,
-      fn: typeof o["fn"] === "string" ? o["fn"] : typeof ctl === "string" ? ctlLabel(ctl) : "noch ohne Funktion",
+      fn:
+        typeof o["fn"] === "string"
+          ? o["fn"]
+          : typeof ctl === "string"
+            ? ctlLabel(ctl)
+            : "noch ohne Funktion",
       x: pick(o["x"], ["left", "center", "right"] as const, "center"),
       y: pick(o["y"], ["top", "middle", "bottom"] as const, "middle"),
     };
@@ -383,7 +415,16 @@ export function sanitizeSteps(raw: unknown): Step[] {
 export function genericSteps(): Step[] {
   const steps: Step[] = [];
   const add = (ctl: string, kind: StepKind, verb: string, x: Step["x"], y: Step["y"]) =>
-    steps.push({ id: ctl, ctl, kind, text: `${verb}: ${ctlLabel(ctl)}`, element: ctlLabel(ctl), fn: ctlLabel(ctl), x, y });
+    steps.push({
+      id: ctl,
+      ctl,
+      kind,
+      text: `${verb}: ${ctlLabel(ctl)}`,
+      element: ctlLabel(ctl),
+      fn: ctlLabel(ctl),
+      x,
+      y,
+    });
   for (const dk of DECK_IDS) {
     const x = dk === "A" ? "left" : "right";
     add(`${dk}.jog`, "encoder", "Drehe das Jogwheel", x, "top");
@@ -405,8 +446,14 @@ export function genericSteps(): Step[] {
   add("lib.up", "button", "Drücke die Taste", "center", "top");
   add("lib.down", "button", "Drücke die Taste", "center", "top");
   steps.push({
-    id: "shift", ctl: null, kind: "shiftkey", text: "Drücke die SHIFT-Taste (falls vorhanden)",
-    element: "SHIFT", fn: ctlLabel("shift"), x: "center", y: "middle",
+    id: "shift",
+    ctl: null,
+    kind: "shiftkey",
+    text: "Drücke die SHIFT-Taste (falls vorhanden)",
+    element: "SHIFT",
+    fn: ctlLabel("shift"),
+    x: "center",
+    y: "middle",
   });
   return steps;
 }

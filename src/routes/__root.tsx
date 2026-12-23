@@ -8,10 +8,9 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
   return (
@@ -19,9 +18,7 @@ function NotFoundComponent() {
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Seite nicht gefunden</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Diese Seite gibt es nicht.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">Diese Seite gibt es nicht.</p>
         <div className="mt-6">
           <Link
             to="/"
@@ -38,9 +35,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -82,10 +76,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "WebDJ Pro" },
-      { name: "description", content: "Professionelle 2-Deck-DJ-Software im Browser mit MIDI-Controller-Unterstützung." },
+      {
+        name: "description",
+        content: "Professionelle 2-Deck-DJ-Software im Browser mit MIDI-Controller-Unterstützung.",
+      },
       { name: "theme-color", content: "#111318" },
       { property: "og:title", content: "WebDJ Pro" },
-      { property: "og:description", content: "Professionelle 2-Deck-DJ-Software im Browser mit MIDI-Controller-Unterstützung." },
+      {
+        property: "og:description",
+        content: "Professionelle 2-Deck-DJ-Software im Browser mit MIDI-Controller-Unterstützung.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

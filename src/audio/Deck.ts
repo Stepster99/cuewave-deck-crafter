@@ -182,8 +182,22 @@ export class Deck {
   }
 
   /** Analysis of the loaded track has finished (it may already be playing). */
-  setAnalysis(a: { bpm: number; key: string; grid: number; peaks: Float32Array; detail: Float32Array; duration: number }) {
-    Object.assign(this, { bpm: a.bpm, key: a.key, grid: a.grid, peaks: a.peaks, detail: a.detail, duration: a.duration });
+  setAnalysis(a: {
+    bpm: number;
+    key: string;
+    grid: number;
+    peaks: Float32Array;
+    detail: Float32Array;
+    duration: number;
+  }) {
+    Object.assign(this, {
+      bpm: a.bpm,
+      key: a.key,
+      grid: a.grid,
+      peaks: a.peaks,
+      detail: a.detail,
+      duration: a.duration,
+    });
     this.applyRate(); // echo time follows the tempo
     this.onChange?.();
   }
@@ -209,7 +223,8 @@ export class Deck {
         if (seq !== this.loadSeq) return;
         this.buf = b;
         // A loop is already running the simple way: carry on gap-free.
-        if (this.loop && !this.bsrc && this.playing && this.canBuffer()) this.startBuffer(this.audio.currentTime);
+        if (this.loop && !this.bsrc && this.playing && this.canBuffer())
+          this.startBuffer(this.audio.currentTime);
       })
       .catch(() => {
         if (seq === this.loadSeq) this.decoding = null; // try again with the next loop
@@ -313,7 +328,9 @@ export class Deck {
   }
   /** Position snapped to the beat grid when quantize is on. */
   snap(t: number) {
-    return Deck.quantize && this.bpm ? Math.min(snapToBeat(t, this.beatLen(), this.grid), this.duration - 0.01) : t;
+    return Deck.quantize && this.bpm
+      ? Math.min(snapToBeat(t, this.beatLen(), this.grid), this.duration - 0.01)
+      : t;
   }
   start() {
     if (!this.duration || this.playing) return;
@@ -334,7 +351,8 @@ export class Deck {
     if (!this.duration) return;
     const to = clamp(t, 0, this.duration - 0.01);
     if (this.loop && (to < this.loop.s - 0.005 || to >= this.loop.e)) this.loop = null; // jumped out of the loop
-    if (this.bsrc) this.startBuffer(to); // sample-exact jump
+    if (this.bsrc)
+      this.startBuffer(to); // sample-exact jump
     else this.audio.currentTime = to;
   }
   setRate(r: number) {
@@ -350,7 +368,11 @@ export class Deck {
   applyRate() {
     this.rate = 1 + this.pitchPct / 100;
     this.setRate(this.rate);
-    this.delay.delayTime.setTargetAtTime(echoDelay(this.beatLen(), this.rate), ctx.currentTime, 0.05);
+    this.delay.delayTime.setTargetAtTime(
+      echoDelay(this.beatLen(), this.rate),
+      ctx.currentTime,
+      0.05,
+    );
   }
   setPitch(pct: number) {
     this.pitchPct = pct;
@@ -402,8 +424,7 @@ export class Deck {
     if (h == null) {
       this.hot[i] = this.snap(this.pos());
       this.onCues?.();
-    }
-    else {
+    } else {
       this.seek(h);
       if (!this.playing) this.start();
     }
@@ -418,7 +439,9 @@ export class Deck {
     // Quantized: the loop starts on the last beat that has passed, so it stays in time.
     const p = this.pos();
     const b = this.beatLen();
-    const s = Deck.quantize ? Math.max(0, this.grid + Math.floor((p - this.grid + 0.02) / b) * b) : p;
+    const s = Deck.quantize
+      ? Math.max(0, this.grid + Math.floor((p - this.grid + 0.02) / b) * b)
+      : p;
     this.loop = { s, e: s + beats * b, beats };
     if (!this.buf) this.decode().catch(() => {});
     if (!this.playing) return;
@@ -477,14 +500,17 @@ export class Deck {
     this.dry.gain.setTargetAtTime(0, t + beat, 0.03);
     const tail = Math.max(fade, 3);
     return new Promise((done) =>
-      setTimeout(() => {
-        this.stop();
-        const n = ctx.currentTime;
-        this.dry.gain.setTargetAtTime(1, n, 0.01);
-        this.fb.gain.setTargetAtTime(0.45, n, 0.01);
-        this.send.gain.setTargetAtTime(this.echoLevel * 0.8, n, 0.01);
-        done();
-      }, (beat + tail) * 1000),
+      setTimeout(
+        () => {
+          this.stop();
+          const n = ctx.currentTime;
+          this.dry.gain.setTargetAtTime(1, n, 0.01);
+          this.fb.gain.setTargetAtTime(0.45, n, 0.01);
+          this.send.gain.setTargetAtTime(this.echoLevel * 0.8, n, 0.01);
+          done();
+        },
+        (beat + tail) * 1000,
+      ),
     );
   }
   setFilter(v: number) {

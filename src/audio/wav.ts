@@ -4,7 +4,8 @@
 export function wavHeader(sampleRate: number, channels: number, dataBytes: number): Uint8Array {
   const b = new ArrayBuffer(44);
   const v = new DataView(b);
-  const str = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  const str = (o: number, s: string) =>
+    [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   const blockAlign = channels * 2;
   str(0, "RIFF");
   v.setUint32(4, 36 + dataBytes, true);

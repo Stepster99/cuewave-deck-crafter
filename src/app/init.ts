@@ -19,11 +19,16 @@ export function initApp() {
 
   for (const dk of DECK_IDS) {
     const d = decks[dk];
-    d.onLost = () => log(`Deck ${dk}: „${d.title}“ ist nicht lesbar (Datei verschoben oder Laufwerk getrennt?)`);
-    d.onCues = () => void saveCues(dk).catch(() => log("Cue-Punkte konnten nicht gespeichert werden"));
+    d.onLost = () =>
+      log(`Deck ${dk}: „${d.title}“ ist nicht lesbar (Datei verschoben oder Laufwerk getrennt?)`);
+    d.onCues = () =>
+      void saveCues(dk).catch(() => log("Cue-Punkte konnten nicht gespeichert werden"));
     d.onChange = () =>
       useStore.setState((s) => ({
-        deckMeta: { ...s.deckMeta, [dk]: { title: d.title, bpm: d.bpm, key: d.key, duration: d.duration } },
+        deckMeta: {
+          ...s.deckMeta,
+          [dk]: { title: d.title, bpm: d.bpm, key: d.key, duration: d.duration },
+        },
       }));
   }
 
@@ -32,10 +37,13 @@ export function initApp() {
   document.addEventListener("pointerdown", resume, { once: true });
   navigator.mediaDevices?.addEventListener?.("devicechange", () => void listOutputs());
   void restoreOutputs();
-  refreshLibrary().then(startScanner).catch(() => log("Bibliothek nicht verfügbar (IndexedDB blockiert)"));
+  refreshLibrary()
+    .then(startScanner)
+    .catch(() => log("Bibliothek nicht verfügbar (IndexedDB blockiert)"));
   void initMidi();
   void registerPwa();
 
   // Lets you feed raw MIDI bytes from the dev console without a controller.
-  if (import.meta.env.DEV) (window as unknown as { webdjMidi: typeof handleMidi }).webdjMidi = handleMidi;
+  if (import.meta.env.DEV)
+    (window as unknown as { webdjMidi: typeof handleMidi }).webdjMidi = handleMidi;
 }

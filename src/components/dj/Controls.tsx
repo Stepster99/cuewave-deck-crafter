@@ -67,7 +67,13 @@ export function Knob({ id, label, size = 40 }: { id: string; label: string; size
       >
         <svg viewBox="0 0 48 48" className="size-full">
           <g transform="rotate(135 24 24)" fill="none" strokeWidth="3" strokeLinecap="round">
-            <circle cx="24" cy="24" r="19" className="stroke-well" strokeDasharray={`${arc} ${C}`} />
+            <circle
+              cx="24"
+              cy="24"
+              r="19"
+              className="stroke-well"
+              strokeDasharray={`${arc} ${C}`}
+            />
             <circle
               cx="24"
               cy="24"
@@ -147,7 +153,10 @@ export function Fader({
         aria-valuemin={RANGES[id]?.min}
         aria-valuemax={RANGES[id]?.max}
         aria-valuenow={Number(value.toFixed(2))}
-        className={cn("relative touch-none rounded-sm", vertical ? "w-9 cursor-ns-resize" : "h-9 cursor-ew-resize")}
+        className={cn(
+          "relative touch-none rounded-sm",
+          vertical ? "w-9 cursor-ns-resize" : "h-9 cursor-ew-resize",
+        )}
         style={vertical ? { height: length } : { width: length }}
         onPointerDown={down}
         onPointerMove={(e) => active.current && apply(e)}
@@ -158,7 +167,9 @@ export function Fader({
         <div
           className={cn(
             "absolute rounded-full bg-well shadow-[inset_0_1px_2px_oklch(0_0_0/60%)]",
-            vertical ? "inset-y-1 left-1/2 w-1.5 -translate-x-1/2" : "inset-x-1 top-1/2 h-1.5 -translate-y-1/2",
+            vertical
+              ? "inset-y-1 left-1/2 w-1.5 -translate-x-1/2"
+              : "inset-x-1 top-1/2 h-1.5 -translate-y-1/2",
           )}
         />
         {isBipolar(id) && (
@@ -226,7 +237,9 @@ export function Pad({
       aria-pressed={on}
       className={cn(
         "flex h-9 min-w-9 items-center justify-center rounded-md border px-2 text-xs font-semibold tracking-wide transition-colors active:translate-y-px",
-        on ? TONES[tone] : "border-border bg-secondary text-foreground shadow-key hover:border-deck",
+        on
+          ? TONES[tone]
+          : "border-border bg-secondary text-foreground shadow-key hover:border-deck",
         className,
       )}
       onPointerDown={() => (learn ? selectLearn(id) : press(id, true))}

@@ -61,7 +61,10 @@ export function setSpeakerDelay(ms: number) {
   localStorage.setItem("webdj-speaker-delay", String(ms));
 }
 export const savedSpeakerDelay = () =>
-  Math.max(0, Math.min(MAX_SPEAKER_DELAY, Number(localStorage.getItem("webdj-speaker-delay")) || 0));
+  Math.max(
+    0,
+    Math.min(MAX_SPEAKER_DELAY, Number(localStorage.getItem("webdj-speaker-delay")) || 0),
+  );
 speakerDelay.delayTime.value = savedSpeakerDelay() / 1000;
 
 /** Recording target (master signal). */

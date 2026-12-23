@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { computePeaks, detectBeatOffset, detectBPM } from "@/audio/analysis";
-import { beatOffset, cueMixGains, echoOutDeck, snapToBeat, echoDelay, faderGain, filterSetting, phaseShift, syncPitch, xfadeGains } from "@/audio/math";
+import {
+  beatOffset,
+  cueMixGains,
+  echoOutDeck,
+  snapToBeat,
+  echoDelay,
+  faderGain,
+  filterSetting,
+  phaseShift,
+  syncPitch,
+  xfadeGains,
+} from "@/audio/math";
 import { camelot, detectKey, keyName, keysMatch } from "@/audio/key";
 import { posToValue, setPitchLimits, valueToPos } from "@/controls/defs";
 import { fits } from "@/library/match";
@@ -125,7 +136,8 @@ describe("analysis", () => {
       d.set(src.subarray(0, src.length - Math.round(off * sr)), Math.round(off * sr));
       return d;
     };
-    for (const off of [0.1, 0.3]) expect(Math.abs(detectBeatOffset(shifted(off), sr, 100, 128) - off)).toBeLessThan(0.015);
+    for (const off of [0.1, 0.3])
+      expect(Math.abs(detectBeatOffset(shifted(off), sr, 100, 128) - off)).toBeLessThan(0.015);
   });
   it("computes 1200 waveform peaks", () => {
     const p = computePeaks(clickTrack(120, 30));
@@ -192,7 +204,13 @@ describe("Fade FX echo-out", () => {
 
 describe("musical key", () => {
   it("uses the Camelot wheel", () => {
-    expect([camelot(0, false), camelot(9, true), camelot(7, false), camelot(4, true), camelot(8, true)]).toEqual(["8B", "8A", "9B", "9A", "1A"]);
+    expect([
+      camelot(0, false),
+      camelot(9, true),
+      camelot(7, false),
+      camelot(4, true),
+      camelot(8, true),
+    ]).toEqual(["8B", "8A", "9B", "9A", "1A"]);
     expect(keyName("8A")).toBe("a-Moll");
     expect(new Set(Array.from({ length: 24 }, (_, i) => camelot(i % 12, i > 11))).size).toBe(24);
   });
@@ -207,7 +225,20 @@ describe("musical key", () => {
   it("hears the key of a chord progression, in every transposition", () => {
     const sr = 44100;
     // degrees in semitones: I-IV-V-I and i-iv-v-i (natural minor), with bass and overtones
-    const songs = { major: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], minor: [[0, 3, 7], [5, 8, 12], [7, 10, 14], [0, 3, 7]] };
+    const songs = {
+      major: [
+        [0, 4, 7],
+        [5, 9, 12],
+        [7, 11, 14],
+        [0, 4, 7],
+      ],
+      minor: [
+        [0, 3, 7],
+        [5, 8, 12],
+        [7, 10, 14],
+        [0, 3, 7],
+      ],
+    };
     for (const root of [0, 5, 10])
       for (const mode of ["major", "minor"] as const) {
         const d = new Float32Array(sr * 24);
@@ -215,10 +246,12 @@ describe("musical key", () => {
           for (const n of [...chord, chord[0]! - 12])
             for (let h = 1; h <= 3; h++) {
               const w = (2 * Math.PI * 261.63 * 2 ** ((n + root) / 12) * h) / sr;
-              for (let i = c * 6 * sr; i < (c + 1) * 6 * sr; i++) d[i]! += (0.1 / h) * Math.sin(w * i);
+              for (let i = c * 6 * sr; i < (c + 1) * 6 * sr; i++)
+                d[i]! += (0.1 / h) * Math.sin(w * i);
             }
         });
-        for (let i = 0; i < d.length; i++) if (i % 22050 < 900) d[i]! += 0.6 * (((i * 7919) % 1000) / 500 - 1); // drums
+        for (let i = 0; i < d.length; i++)
+          if (i % 22050 < 900) d[i]! += 0.6 * (((i * 7919) % 1000) / 500 - 1); // drums
         expect(detectKey(d, sr)).toBe(camelot(root, mode === "minor"));
       }
     expect(detectKey(new Float32Array(sr * 20), sr)).toBe("");

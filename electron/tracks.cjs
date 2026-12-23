@@ -46,7 +46,9 @@ async function trackUrl(file) {
 
 /** The file behind a streaming address: undefined = not a track address, null = unknown. */
 function trackFile(pathname) {
-  return pathname.startsWith(TRACK_URL) ? (paths.get(pathname.slice(TRACK_URL.length)) ?? null) : undefined;
+  return pathname.startsWith(TRACK_URL)
+    ? (paths.get(pathname.slice(TRACK_URL.length)) ?? null)
+    : undefined;
 }
 
 /** `streaming` is off in dev mode, where the local server does not run. */
