@@ -53,6 +53,8 @@ export interface UiState {
   recStart: number | null;
   /** File of the last finished recording (desktop app only). */
   lastRecording: string | null;
+  /** Last sound failure the app repaired by itself (shown in the audio menu). */
+  soundIssue: string;
   outputs: Device[];
   outMaster: string;
   outHp: string;
@@ -103,6 +105,7 @@ export const useStore = create<UiState>(() => ({
       : "wav",
   recStart: null,
   lastRecording: null,
+  soundIssue: "",
   outputs: [],
   outMaster: "",
   outHp: "off",

@@ -5,9 +5,12 @@
  *   Decks (PFL, pre-fader) -> Cue-Bus ─┐
  *   Master-Bus ────────────────────────┴-> Kopfhörer-Mix -> Kopfhörer-Ausgang
  */
+import { isBroken } from "./clean";
 import { cueMixGains } from "./math";
 
-type SinkContext = AudioContext & { setSinkId?: (id: string) => Promise<void> };
+type SinkContext = AudioContext & {
+  setSinkId?: (id: string | { type: "none" }) => Promise<void>;
+};
 type SinkElement = HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };
 
 const AC: typeof AudioContext =
@@ -58,18 +61,34 @@ const speakerDelay = ctx.createDelay(0.5);
  * Safety limiter behind the master: two songs plus beats may add up to more than full scale.
  * Below −1 dB it changes nothing; the gain takes back the node's built-in make-up gain.
  */
-const limiter = new DynamicsCompressorNode(ctx, {
-  threshold: -1,
-  knee: 0,
-  ratio: 20,
-  attack: 0.001,
-  release: 0.08,
-});
+const newLimiter = () =>
+  new DynamicsCompressorNode(ctx, {
+    threshold: -1,
+    knee: 0,
+    ratio: 20,
+    attack: 0.001,
+    release: 0.08,
+  });
+let limiter = newLimiter();
 /** The finished signal: speakers, recording and the headphones' master part. */
 export const out = ctx.createGain();
 out.gain.value = 10 ** (-0.57 / 20);
 master.connect(limiter).connect(out);
 out.connect(speakerDelay).connect(ctx.destination);
+export function rebuildLimiter() {
+  master.disconnect(limiter);
+  limiter.disconnect();
+  limiter = newLimiter();
+  master.connect(limiter).connect(out);
+}
+const outAn = new AnalyserNode(ctx, { fftSize: 256 });
+const outBuf = new Float32Array(256);
+out.connect(outAn);
+/** True while the output carries values that are no sound at all (total silence). */
+export function outBroken() {
+  outAn.getFloatTimeDomainData(outBuf);
+  return isBroken(outBuf);
+}
 export const MAX_SPEAKER_DELAY = 400;
 export function setSpeakerDelay(ms: number) {
   speakerDelay.delayTime.setTargetAtTime(ms / 1000, ctx.currentTime, 0.02);
@@ -140,9 +159,34 @@ export const setCueMix = (v: number) => {
   hpMst.gain.setTargetAtTime(g.master, ctx.currentTime, 0.01);
 };
 
+let masterSink = "";
 export async function setMasterSink(id: string) {
   if (!ctx.setSinkId) throw new Error("Ausgabewahl braucht Chrome/Edge ab Version 110");
   await ctx.setSinkId(id);
+  parked = false;
+  masterSink = id;
+}
+/** The context runs without any sound card because switching back failed. */
+let parked = false;
+export const outputParked = () => parked;
+const hasOutput = async () =>
+  (await navigator.mediaDevices.enumerateDevices()).some((d) => d.kind === "audiooutput");
+/** Close and open the sound card again; the headphones, too. */
+export async function reopenOutput() {
+  // Choosing the same device again does nothing, so the way leads through "no device" – but
+  // only while there is one to come back to.
+  if (ctx.setSinkId && (parked || (await hasOutput()))) {
+    if (!parked) await ctx.setSinkId({ type: "none" });
+    parked = true;
+    // The chosen device may be gone: rather the standard device than no sound.
+    await ctx.setSinkId(masterSink).catch(() => ctx.setSinkId!(""));
+    parked = false;
+  }
+  await ctx.resume();
+  if (!hpEl.muted) {
+    hpEl.pause();
+    await hpEl.play().catch(() => {});
+  }
 }
 
 /** id = null switches the headphone output off. */

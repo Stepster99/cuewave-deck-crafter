@@ -4,6 +4,7 @@ import {
   Download,
   FolderOpen,
   Gamepad2,
+  RotateCcw,
   Speaker,
   Trash2,
   Upload,
@@ -24,6 +25,7 @@ import {
   startClickTest,
   type BufferSize,
 } from "@/audio/engine";
+import { restartSound } from "@/audio/watchdog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { setQuantize } from "@/controls/actions";
 import { HIDDEN_CTLS, HIDDEN_LABELS } from "@/controls/defs";
@@ -214,6 +216,14 @@ export function Header() {
             />
           </Label>
           <SpeakerDelay />
+          <button
+            type="button"
+            onClick={() => void restartSound()}
+            className={cn(btn, "justify-center")}
+            title="Hilft, wenn plötzlich kein Ton mehr kommt – ohne die App neu zu starten"
+          >
+            <RotateCcw className="size-3.5" /> Ton neu starten
+          </button>
           <AudioStats />
         </PopoverContent>
       </Popover>
@@ -319,6 +329,7 @@ function SpeakerDelay() {
 /** Live latency and dropout counter, to find out why playback stutters. */
 function AudioStats() {
   const [st, setSt] = useState(audioStats);
+  const issue = useStore((s) => s.soundIssue);
   useEffect(() => {
     const t = setInterval(() => setSt(audioStats()), 1000);
     return () => clearInterval(t);
@@ -332,6 +343,7 @@ function AudioStats() {
           <span className={st.drops ? "text-rec" : "text-vu-green"}>Aussetzer: {st.drops}</span>
         </>
       )}
+      {issue && <span className="block text-hot">Letzte Störung {issue}</span>}
     </p>
   );
 }

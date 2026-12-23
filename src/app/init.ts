@@ -1,6 +1,7 @@
 /** One-time start-up of everything that lives outside React. */
 import { decks } from "@/audio/decks";
 import { resume } from "@/audio/engine";
+import { startWatchdog } from "@/audio/watchdog";
 import { restoreSamples } from "@/beats/engine";
 import { listOutputs, restoreOutputs } from "@/audio/outputs";
 import { DECK_IDS } from "@/controls/defs";
@@ -34,6 +35,7 @@ export function initApp() {
   }
 
   startLoop();
+  startWatchdog();
   bindKeyboard();
   document.addEventListener("pointerdown", resume, { once: true });
   navigator.mediaDevices?.addEventListener?.("devicechange", () => void listOutputs());

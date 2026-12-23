@@ -12,6 +12,7 @@
  */
 import { ctx, cueBus, master, resume } from "./engine";
 import type { BeatMap } from "@/beats/beatmap";
+import { cleanBuffer, isBroken } from "./clean";
 import { clamp, echoDelay, faderGain, filterSetting, snapToBeat } from "./math";
 
 export interface DeckTrack {
@@ -66,6 +67,8 @@ export class Deck {
   detail: Float32Array | null = null;
   /** Exact beats of the loaded track; made when beats or the auto mix need them. */
   map: BeatMap | null = null;
+  /** Measuring the exact beats failed: do not try again and again. */
+  mapFailed = false;
   /** Library id of the loaded track (to save cues). */
   trackId: number | null = null;
   /** Snap cue points, hot cues and loops to the beat grid. */
@@ -101,13 +104,13 @@ export class Deck {
   /** Called when the file can no longer be read (moved, deleted, drive unplugged). */
   onLost: (() => void) | null = null;
   private handing = false;
-  private readonly lo = this.eq("lowshelf", 250);
-  private readonly mid = this.eq("peaking", 1000);
-  private readonly hi = this.eq("highshelf", 4000);
-  private readonly filt = ctx.createBiquadFilter();
+  private lo = this.eq("lowshelf", 250);
+  private mid = this.eq("peaking", 1000);
+  private hi = this.eq("highshelf", 4000);
+  private filt = ctx.createBiquadFilter();
   private readonly dry = ctx.createGain();
   private readonly send = ctx.createGain();
-  private readonly delay = ctx.createDelay(2);
+  private delay = ctx.createDelay(2);
   private readonly fb = ctx.createGain();
   private readonly wet = ctx.createGain();
   private readonly vol = ctx.createGain();
@@ -128,12 +131,10 @@ export class Deck {
     this.an.fftSize = 1024;
 
     src.connect(this.elG).connect(this.trim);
-    this.trim.connect(this.lo).connect(this.mid).connect(this.hi).connect(this.filt);
-    this.filt.connect(this.dry).connect(this.vol);
-    this.filt.connect(this.send).connect(this.delay); // echo send: off → the tail rings out
-    this.delay.connect(this.fb).connect(this.delay);
-    this.delay.connect(this.wet).connect(this.vol);
-    this.filt.connect(this.pflG).connect(cueBus); // pre-fader listen
+    this.wire();
+    this.dry.connect(this.vol);
+    this.wet.connect(this.vol);
+    this.pflG.connect(cueBus); // pre-fader listen
     this.vol.connect(this.an);
     this.vol.connect(this.xf).connect(master);
 
@@ -150,6 +151,40 @@ export class Deck {
     };
   }
 
+  /** The part with a memory (filters, echo); `heal` replaces it. */
+  private wire() {
+    this.trim.connect(this.lo).connect(this.mid).connect(this.hi).connect(this.filt);
+    this.filt.connect(this.dry);
+    this.filt.connect(this.pflG);
+    this.filt.connect(this.send).connect(this.delay); // echo send: off → the tail rings out
+    this.delay.connect(this.fb).connect(this.delay);
+    this.delay.connect(this.wet);
+  }
+  /** True when a filter has got stuck on a broken value: this deck then silences the whole output. */
+  broken() {
+    this.an.getFloatTimeDomainData(levelBuf);
+    return isBroken(levelBuf);
+  }
+  /** New filters and echo with the same settings. */
+  heal() {
+    const old = [this.lo, this.mid, this.hi, this.filt] as const;
+    const delay = this.delay.delayTime.value;
+    for (const n of [this.trim, ...old, this.send, this.delay, this.fb]) n.disconnect();
+    this.lo = this.eq("lowshelf", 250);
+    this.mid = this.eq("peaking", 1000);
+    this.hi = this.eq("highshelf", 4000);
+    this.lo.gain.value = old[0].gain.value;
+    this.mid.gain.value = old[1].gain.value;
+    this.hi.gain.value = old[2].gain.value;
+    this.filt = ctx.createBiquadFilter();
+    this.filt.type = old[3].type;
+    this.filt.frequency.value = old[3].frequency.value;
+    this.filt.Q.value = old[3].Q.value;
+    this.delay = ctx.createDelay(2);
+    this.delay.delayTime.value = delay;
+    this.wire();
+  }
+
   private eq(type: BiquadFilterType, f: number) {
     const b = ctx.createBiquadFilter();
     b.type = type;
@@ -162,6 +197,7 @@ export class Deck {
     this.stop();
     this.buf = null;
     this.map = null;
+    this.mapFailed = false;
     this.loadSeq++;
     this.decoding = null;
     if (this.url?.startsWith("blob:")) URL.revokeObjectURL(this.url);
@@ -184,6 +220,7 @@ export class Deck {
 
   /** Tempo or beat grid corrected by hand. */
   setBeat(bpm: number, grid: number) {
+    this.mapFailed = false;
     this.bpm = bpm;
     this.grid = grid;
     this.applyRate(); // echo time follows the tempo
@@ -234,7 +271,12 @@ export class Deck {
         if (!r.ok) throw new Error(`Datei nicht lesbar (${r.status})`);
         return r.arrayBuffer();
       })
-      .then((a) => ctx.decodeAudioData(a));
+      .then((a) => ctx.decodeAudioData(a))
+      .then((b) => {
+        const n = cleanBuffer(b);
+        if (n) console.warn(`${n} broken samples removed from the decoded track`);
+        return b;
+      });
     this.decoding = job;
     job
       .then((b) => {
@@ -578,7 +620,7 @@ export class Deck {
   level() {
     this.an.getFloatTimeDomainData(levelBuf);
     let m = 0;
-    for (const s of levelBuf) m = Math.max(m, Math.abs(s));
+    for (const s of levelBuf) if (Math.abs(s) > m) m = Math.abs(s);
     return Math.min(1, m);
   }
 

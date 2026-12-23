@@ -5,6 +5,7 @@
 import { Deck } from "@/audio/Deck";
 import { decks } from "@/audio/decks";
 import { ctx, master, resume } from "@/audio/engine";
+import { cleanBuffer } from "@/audio/clean";
 import { keyRoot } from "@/audio/key";
 import { detectBPM } from "@/audio/analysis";
 import type { DeckId } from "@/controls/defs";
@@ -134,6 +135,7 @@ const loaded: (Loaded | null)[] = [null, null, null, null];
 async function assign(s: StoredSample) {
   const i = s.slot;
   const buf = await ctx.decodeAudioData(s.data.slice(0));
+  cleanBuffer(buf);
   // The tempo search needs some length: look at the sample several times in a row.
   const one = buf.getChannelData(0);
   const times = Math.max(1, Math.ceil(24 / buf.duration));
@@ -249,6 +251,8 @@ function tick() {
   if (dk) {
     const d = decks[dk];
     if (d.map) lock = d.map.confidence > 0.2 ? "ok" : "weak";
+    else if (d.mapFailed)
+      lock = "weak"; // simple grid; trying again 40 times a second would choke the app
     else {
       lock = "working";
       prepareDeck(dk).catch(() => {});

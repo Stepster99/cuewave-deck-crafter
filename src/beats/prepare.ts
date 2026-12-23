@@ -90,7 +90,10 @@ export function prepareDeck(dk: DeckId): Promise<BeatMap> {
   const clear = () => {
     if (running.get(dk)?.job === job) running.delete(dk);
   };
-  job.then(clear, clear);
+  job.then(clear, () => {
+    clear();
+    if (same()) d.mapFailed = true;
+  });
   return job;
 }
 
