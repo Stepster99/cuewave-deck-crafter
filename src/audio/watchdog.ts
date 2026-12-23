@@ -1,6 +1,6 @@
 /**
  * Keeps the sound alive. A filter that has swallowed one broken value puts out broken values for
- * ever, and because all decks and the beats share one output, everything goes silent while the app
+ * ever, and because both decks share one output, everything goes silent while the app
  * seems to run on. Ten times a second the decks and the output are checked and repaired.
  */
 import { log, useStore } from "@/store";

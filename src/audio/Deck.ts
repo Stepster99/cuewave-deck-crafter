@@ -7,11 +7,8 @@
  * Source → Gain → Low-Shelf 250 Hz → Peaking 1 kHz → High-Shelf 4 kHz → Filter
  *        → Channel fader → Crossfader gain → Master
  * Echo (delay + feedback) runs in parallel after the filter; PFL taps before the channel fader.
- *
- * `precise` keeps the deck on buffer playback all the time (beats and auto mix need its exact clock).
  */
 import { ctx, cueBus, master, resume } from "./engine";
-import type { BeatMap } from "@/beats/beatmap";
 import { cleanBuffer, isBroken } from "./clean";
 import { clamp, echoDelay, faderGain, filterSetting, snapToBeat } from "./math";
 
@@ -42,9 +39,6 @@ type PitchAudio = HTMLAudioElement & {
   webkitPreservesPitch?: boolean;
 };
 
-/** Buffer playback is scheduled this far ahead (seconds). */
-const LEAD = 0.02;
-
 const levelBuf = new Float32Array(1024);
 
 export class Deck {
@@ -65,10 +59,6 @@ export class Deck {
   duration = 0;
   peaks: Float32Array | null = null;
   detail: Float32Array | null = null;
-  /** Exact beats of the loaded track; made when beats or the auto mix need them. */
-  map: BeatMap | null = null;
-  /** Measuring the exact beats failed: do not try again and again. */
-  mapFailed = false;
   /** Library id of the loaded track (to save cues). */
   trackId: number | null = null;
   /** Snap cue points, hot cues and loops to the beat grid. */
@@ -196,8 +186,6 @@ export class Deck {
   loadTrack(t: DeckTrack) {
     this.stop();
     this.buf = null;
-    this.map = null;
-    this.mapFailed = false;
     this.loadSeq++;
     this.decoding = null;
     if (this.url?.startsWith("blob:")) URL.revokeObjectURL(this.url);
@@ -220,19 +208,9 @@ export class Deck {
 
   /** Tempo or beat grid corrected by hand. */
   setBeat(bpm: number, grid: number) {
-    this.mapFailed = false;
     this.bpm = bpm;
     this.grid = grid;
     this.applyRate(); // echo time follows the tempo
-    this.onChange?.();
-  }
-
-  /** Exact beats found: the grid on screen and SYNC use them, too. */
-  setMap(m: BeatMap) {
-    this.map = m;
-    this.bpm = Math.round(m.bpm * 100) / 100;
-    this.grid = m.grid;
-    this.applyRate();
     this.onChange?.();
   }
 
@@ -283,24 +261,13 @@ export class Deck {
         if (seq !== this.loadSeq) return;
         this.buf = b;
         // A loop is already running the simple way: carry on gap-free.
-        if ((this.loop || this.precise) && !this.bsrc && this.playing && this.canBuffer())
-          this.takeOver();
+        if (this.loop && !this.bsrc && this.playing && this.canBuffer())
+          this.startBuffer(this.audio.currentTime);
       })
       .catch(() => {
         if (seq === this.loadSeq) this.decoding = null; // try again with the next loop
       });
     return job;
-  }
-
-  private precise = false;
-  /** Exact playback from memory from now on (as soon as the track is decoded). */
-  setPrecise(on: boolean) {
-    this.precise = on;
-    if (on && !this.bsrc && this.playing && this.canBuffer()) this.takeOver();
-  }
-  /** Current playback speed including nudges. */
-  get speed() {
-    return this.curRate;
   }
 
   get playing() {
@@ -325,21 +292,10 @@ export class Deck {
   private canBuffer() {
     return !!this.buf && !(this.keylock && Math.abs(this.curRate - 1) > 1e-3);
   }
-  /** Seamless change from the <audio> element to the buffer while playing. */
-  private takeOver() {
-    this.startBuffer(this.audio.currentTime + LEAD * this.curRate);
-  }
-  /** Start exactly at a point in audio time (auto mix). Needs the decoded track. */
-  startAt(when: number, at: number) {
-    this.loop = null;
-    return this.startBuffer(at, when, 0.001);
-  }
-  /**
-   * Start (or restart) buffer playback at `at` seconds, with a tiny crossfade. It is scheduled
-   * slightly ahead: a source started "now" would begin late by an unknown part of the audio buffer.
-   */
-  private startBuffer(at: number, now = ctx.currentTime + LEAD, attack = 0.008) {
+  /** Start (or restart) buffer playback at `at` seconds, with a tiny crossfade. */
+  private startBuffer(at: number) {
     if (!this.buf) return false;
+    const now = ctx.currentTime;
     const s = ctx.createBufferSource();
     const g = ctx.createGain();
     s.buffer = this.buf;
@@ -350,14 +306,14 @@ export class Deck {
       s.loopEnd = this.loop.e;
     }
     g.gain.setValueAtTime(0, now);
-    g.gain.linearRampToValueAtTime(1, now + attack);
+    g.gain.linearRampToValueAtTime(1, now + 0.008);
     s.connect(g).connect(this.trim);
     this.fadeOutBuffer(now);
     if (!this.audio.paused) {
       this.elG.gain.setTargetAtTime(0, now, 0.003);
       setTimeout(() => {
         if (this.bsrc) this.audio.pause();
-      }, 80);
+      }, 30);
     }
     s.onended = () => {
       if (this.bsrc !== s) return; // replaced or stopped on purpose
@@ -417,8 +373,7 @@ export class Deck {
   start() {
     if (!this.duration || this.playing) return;
     resume();
-    if ((this.loop || this.precise) && this.canBuffer() && this.startBuffer(this.audio.currentTime))
-      return;
+    if (this.loop && this.canBuffer() && this.startBuffer(this.audio.currentTime)) return;
     this.elG.gain.setValueAtTime(1, ctx.currentTime);
     void this.audio.play().catch(() => {});
   }
@@ -533,7 +488,7 @@ export class Deck {
       this.bsrc.loopStart = this.loop.s;
       this.bsrc.loopEnd = this.loop.e;
       this.bsrc.loop = true;
-    } else if (this.canBuffer()) this.takeOver();
+    } else if (this.canBuffer()) this.startBuffer(this.audio.currentTime);
   }
   /** End the loop: buffer playback simply runs on, without a jump. */
   exitLoop() {

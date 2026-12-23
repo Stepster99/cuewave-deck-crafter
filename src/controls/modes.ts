@@ -1,7 +1,7 @@
 /** Controller modes that are not audio state: pad mode, vinyl/scratch, EQ kills, filter → low. */
 import type { DeckId } from "./defs";
 
-export type PadMode = "hotcue" | "loops" | "sampler";
+export type PadMode = "hotcue" | "loops";
 export type KillMode = "acapella" | "instru";
 export interface Kill {
   mode: KillMode;
@@ -27,15 +27,6 @@ export const modes: Record<DeckId, DeckModes> & { filterLow: boolean } = {
 };
 
 export const KILL_DB = -24;
-export const nextPadMode = (m: PadMode): PadMode =>
-  m === "hotcue" ? "loops" : m === "loops" ? "sampler" : "hotcue";
-/** What a controller pad (1–4) does in the current pad mode. */
-export function padTarget(dk: DeckId, n: number): string {
-  const m = modes[dk].padMode;
-  if (m === "hotcue") return `${dk}.hc${n}`;
-  if (m === "sampler") return `smp${n + (dk === "B" ? 4 : 0)}`;
-  return `${dk}.${PAD_LOOPS[n - 1] ?? "loopoff"}`;
-}
 /** Loop targets of pads 1–4 in LOOPS mode. */
 export const PAD_LOOPS = ["loop1", "loop4", "loop8", "loopoff"] as const;
 

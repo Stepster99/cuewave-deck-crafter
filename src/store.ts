@@ -20,8 +20,6 @@ export interface UiState {
   leds: Record<string, boolean>;
   deckMeta: Record<DeckId, DeckMeta>;
   log: string;
-  /** What the lower half shows. */
-  view: "library" | "mix";
   learn: boolean;
   learnTarget: string | null;
   mapCount: number;
@@ -74,7 +72,6 @@ export const useStore = create<UiState>(() => ({
   ctl: Object.fromEntries(Object.entries(RANGES).map(([k, r]) => [k, r.def])),
   leds: {},
   deckMeta: { A: emptyDeck, B: emptyDeck },
-  view: "library",
   log: "MIDI: nicht verbunden",
   learn: false,
   learnTarget: null,

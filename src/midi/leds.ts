@@ -2,12 +2,10 @@
 import { decks } from "@/audio/decks";
 import { echoOn, echoOutRunning } from "@/controls/actions";
 import { DECK_IDS, otherDeck } from "@/controls/defs";
-import { padOn, PADS } from "@/beats/engine";
-import { modes, padTarget } from "@/controls/modes";
+import { modes, PAD_LOOPS } from "@/controls/modes";
 
 export function ledState(): Record<string, boolean> {
   const s: Record<string, boolean> = {};
-  PADS.forEach((_, i) => (s[`smp${i + 1}`] = padOn(i)));
   for (const dk of DECK_IDS) {
     const d = decks[dk];
     const o = decks[otherDeck(dk)];
@@ -22,12 +20,12 @@ export function ledState(): Record<string, boolean> {
     const m = modes[dk];
     s[`${dk}.echoToggle`] = echoOn(dk);
     s[`${dk}.vinyl`] = m.vinyl;
-    s[`${dk}.padMode`] = m.padMode !== "hotcue";
+    s[`${dk}.padMode`] = m.padMode === "loops";
     s[`${dk}.acapella`] = m.kill?.mode === "acapella";
     s[`${dk}.instru`] = m.kill?.mode === "instru";
     for (let i = 0; i < 4; i++)
       // pads follow the pad mode the app keeps
-      s[`${dk}.pad${i + 1}`] = !!s[padTarget(dk, i + 1)];
+      s[`${dk}.pad${i + 1}`] = !!s[`${dk}.${m.padMode === "hotcue" ? `hc${i + 1}` : PAD_LOOPS[i]}`];
   }
   s["fadefx"] = echoOutRunning();
   s["filterlow"] = modes.filterLow;

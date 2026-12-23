@@ -28,7 +28,6 @@ export const RANGES: Record<string, Range> = {
   master: { min: 0, max: 1, def: 0.8 },
   cuemix: { min: 0, max: 1, def: 0 },
   hpvol: { min: 0, max: 1, def: 0.8 },
-  smpvol: { min: 0, max: 1, def: 0.7 },
 };
 for (const dk of DECK_IDS) for (const [k, r] of Object.entries(DECK_AXES)) RANGES[`${dk}.${k}`] = r;
 
@@ -133,7 +132,6 @@ const GLOBAL_LABELS: Record<string, string> = {
   master: "Master-Lautstärke",
   cuemix: "Kopfhörer: Cue ↔ Master",
   hpvol: "Kopfhörer-Lautstärke",
-  smpvol: "Sampler-Lautstärke",
   "lib.up": "Bibliothek: nach oben",
   "lib.down": "Bibliothek: nach unten",
   "lib.scroll": "Bibliothek: Browse-Encoder",
@@ -147,7 +145,6 @@ const GLOBAL_LABELS: Record<string, string> = {
 export function ctlLabel(id: string): string {
   const g = GLOBAL_LABELS[id];
   if (g) return g;
-  if (/^smp\d+$/.test(id)) return `Sampler-Pad ${id.slice(3)}`;
   const [dk, k = ""] = id.split(".");
   const m = /^(hcdel|hc|pad)(\d)$/.exec(k);
   const name = m
@@ -155,15 +152,13 @@ export function ctlLabel(id: string): string {
       ? `Hot Cue ${m[2]} löschen`
       : m[1] === "hc"
         ? `Hot Cue ${m[2]}`
-        : `Pad ${m[2]} (Hot Cue / Loop / Sampler)`
+        : `Pad ${m[2]} (Hot Cue / Loop)`
     : (DECK_LABELS[k] ?? k);
   return `${name} · Deck ${dk}`;
 }
 
 /** Buttons that act on both decks or on the controller itself. */
 export const GLOBAL_BTNS = ["fadefx", "filterlow", "vinyl"] as const;
-/** Sampler pads (on screen in the mix view). */
-export const SAMPLER_BTNS = Array.from({ length: 16 }, (_, i) => `smp${i + 1}`);
 
 /** Targets without an on-screen element (MIDI only) — selectable in learn mode. */
 export const HIDDEN_CTLS: readonly string[] = [
@@ -172,7 +167,6 @@ export const HIDDEN_CTLS: readonly string[] = [
   "lib.down",
   "lib.scroll",
   ...GLOBAL_BTNS,
-  ...SAMPLER_BTNS,
   "shift",
 ];
 export const HIDDEN_LABELS: Record<string, string> = Object.fromEntries(

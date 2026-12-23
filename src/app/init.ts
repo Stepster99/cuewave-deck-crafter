@@ -2,7 +2,6 @@
 import { decks } from "@/audio/decks";
 import { resume } from "@/audio/engine";
 import { startWatchdog } from "@/audio/watchdog";
-import { restoreSamples } from "@/beats/engine";
 import { listOutputs, restoreOutputs } from "@/audio/outputs";
 import { DECK_IDS } from "@/controls/defs";
 import { refreshLibrary, saveCues } from "@/library/library";
@@ -40,7 +39,6 @@ export function initApp() {
   document.addEventListener("pointerdown", resume, { once: true });
   navigator.mediaDevices?.addEventListener?.("devicechange", () => void listOutputs());
   void restoreOutputs();
-  void restoreSamples().catch(() => {});
   refreshLibrary()
     .then(startScanner)
     .catch(() => log("Bibliothek nicht verfügbar (IndexedDB blockiert)"));

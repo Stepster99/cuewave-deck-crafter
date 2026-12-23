@@ -16,7 +16,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 import { hasMidi } from "@/audio/engine";
 import { ctlLabel } from "@/controls/defs";
-import { modes, padTarget } from "@/controls/modes";
+import { modes, PAD_LOOPS } from "@/controls/modes";
 import { cn } from "@/lib/utils";
 import { setMidiInput } from "@/midi/midi";
 import { keyText, ledKeys, NEEDED, seek, summary, type Step } from "@/midi/wizard";
@@ -658,7 +658,8 @@ function screenTargets(ctl: string): string[] {
   if (dk !== "A" && dk !== "B") return [ctl];
   const n = Number(k.slice(-1));
   if (/^hcdel\d$/.test(k)) return [`${dk}.hc${n}`];
-  if (/^pad\d$/.test(k)) return [padTarget(dk as "A" | "B", n)];
+  if (/^pad\d$/.test(k))
+    return [`${dk}.${modes[dk].padMode === "hotcue" ? `hc${n}` : (PAD_LOOPS[n - 1] ?? "loopoff")}`];
   if (k === "echoToggle") return [`${dk}.echo`];
   if (k === "jogTouch" || k === "vinyl") return [`${dk}.jog`];
   if (k === "acapella") return [`${dk}.lo`, `${dk}.mid`];

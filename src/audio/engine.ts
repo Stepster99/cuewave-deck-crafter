@@ -58,7 +58,7 @@ master.gain.value = 0.8;
  */
 const speakerDelay = ctx.createDelay(0.5);
 /**
- * Safety limiter behind the master: two songs plus beats may add up to more than full scale.
+ * Safety limiter behind the master: two songs may add up to more than full scale.
  * Below −1 dB it changes nothing; the gain takes back the node's built-in make-up gain.
  */
 const newLimiter = () =>

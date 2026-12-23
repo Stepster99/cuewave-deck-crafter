@@ -18,7 +18,6 @@ import { DeckPanel } from "./DeckPanel";
 import { useFitScreen } from "./fit";
 import { Header } from "./Header";
 import { LibraryPanel } from "./LibraryPanel";
-import { MixPanel } from "./MixPanel";
 import { Mixer } from "./Mixer";
 import { Wizard } from "./Wizard";
 
@@ -59,7 +58,6 @@ function ConfirmDialog() {
 
 export default function DjApp() {
   const learn = useStore((s) => s.learn);
-  const view = useStore((s) => s.view);
   const fit = useFitScreen();
   useEffect(initApp, []);
 
@@ -79,7 +77,7 @@ export default function DjApp() {
           <Mixer />
           <DeckPanel id="B" />
         </div>
-        {view === "mix" ? <MixPanel /> : <LibraryPanel />}
+        <LibraryPanel />
       </main>
       <ConfirmDialog />
       <Wizard />
