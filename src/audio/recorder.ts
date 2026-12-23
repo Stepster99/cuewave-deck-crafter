@@ -6,7 +6,7 @@
 import { Mp3Encoder } from "@breezystack/lamejs";
 import { desktopApi } from "@/desktop/bridge";
 import { log, useStore } from "@/store";
-import { ctx, master, resume } from "./engine";
+import { ctx, out, resume } from "./engine";
 import { interleave16, toInt16, wavHeader } from "./wav";
 
 export type RecFormat = "wav" | "mp3";
@@ -122,7 +122,7 @@ export async function startRecording() {
   });
   const sink = ctx.createGain();
   sink.gain.value = 0; // keeps the tap running without adding sound
-  master.connect(node);
+  out.connect(node);
   node.connect(sink).connect(ctx.destination);
   const cur: Session = {
     node,
@@ -156,7 +156,7 @@ export async function stopRecording() {
   s = null;
   cur.node.port.postMessage("stop");
   await new Promise((r) => setTimeout(r, 150)); // last block from the worklet
-  master.disconnect(cur.node);
+  out.disconnect(cur.node);
   cur.node.disconnect();
   cur.sink.disconnect();
   clearInterval(cur.timer);

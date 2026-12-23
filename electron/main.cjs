@@ -117,7 +117,12 @@ function createWindow() {
     minHeight: 720,
     backgroundColor: "#111318",
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, preload: PRELOAD },
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      preload: PRELOAD,
+      backgroundThrottling: false,
+    },
   });
   win.loadURL(APP_URL);
 }

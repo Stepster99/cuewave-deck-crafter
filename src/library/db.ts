@@ -16,6 +16,8 @@ export interface Track {
   bad?: boolean;
   /** Seconds to the first beat (beat grid); missing in tracks added before 1.0.8. */
   grid?: number;
+  /** The grid was set by hand: beat 0 is the "1". */
+  one?: boolean;
   /** Saved cue point and hot cues (seconds). */
   cue?: number;
   hot?: (number | null)[];
@@ -47,16 +49,28 @@ const pack = (id: number, w: Waves): StoredWaves => ({
   ...(w.detail ? { detail: packWave(w.detail) } : {}),
 });
 
+/** Own sample on one of the sampler pads. */
+export interface StoredSample {
+  slot: number;
+  name: string;
+  data: ArrayBuffer;
+  /** Runs in a loop with the beat instead of once. Missing = decided from its length and tempo. */
+  loop?: boolean;
+}
+
 interface WebDjDb extends DBSchema {
   tracks: { key: number; value: Track };
   waves: { key: number; value: StoredWaves };
+  samples: { key: number; value: StoredSample };
 }
 
 let dbp: Promise<IDBPDatabase<WebDjDb>> | null = null;
 const db = () =>
-  (dbp ??= openDB<WebDjDb>("webdj", 2, {
+  (dbp ??= openDB<WebDjDb>("webdj", 3, {
     async upgrade(d, old, _new, tx) {
       if (old < 1) d.createObjectStore("tracks", { keyPath: "id", autoIncrement: true });
+      d.createObjectStore("samples", { keyPath: "slot" });
+      if (old >= 2) return;
       d.createObjectStore("waves", { keyPath: "id" });
       if (old < 1) return;
       // Version 1 kept the waveforms inside the tracks: move them out.
@@ -103,3 +117,7 @@ export async function getWaves(id: number): Promise<Waves | null> {
     ? { peaks: unpackWave(w.peaks), ...(w.detail ? { detail: unpackWave(w.detail) } : {}) }
     : null;
 }
+
+export const allSamples = async () => (await db()).getAll("samples");
+export const putSample = async (s: StoredSample) => (await db()).put("samples", s);
+export const deleteSample = async (slot: number) => (await db()).delete("samples", slot);

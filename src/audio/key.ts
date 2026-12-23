@@ -137,3 +137,10 @@ export function detectKey(d: Float32Array, sampleRate: number): string {
     }
   return best;
 }
+
+/** Root note of a Camelot key as pitch class (0 = C), null when unknown. */
+export function keyRoot(k: string): number | null {
+  for (let pc = 0; pc < 12; pc++)
+    if (camelot(pc, false) === k || camelot(pc, true) === k) return pc;
+  return null;
+}

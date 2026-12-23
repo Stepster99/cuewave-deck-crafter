@@ -29,6 +29,8 @@ import {
 } from "@/library/library";
 import { cn } from "@/lib/utils";
 import { useStore, type LibSort } from "@/store";
+import { toggleSong, useAuto } from "@/automix/store";
+import { ViewTabs } from "./ViewTabs";
 import { Pick } from "./Pick";
 
 /** Heights of a row and of the table head in the list (px). */
@@ -245,6 +247,7 @@ export function LibraryPanel() {
   const match = useStore((s) => s.match);
   const refDeck = useStore(matchDeck);
   const ref = useStore((s) => (refDeck ? s.deckMeta[refDeck] : null));
+  const inMix = useAuto((s) => s.songs);
   const rows = visible();
   const file = useRef<HTMLInputElement>(null);
   // Only the rows in view are drawn, so 10,000 tracks scroll as smoothly as ten.
@@ -297,8 +300,9 @@ export function LibraryPanel() {
         }}
       >
         <div className="flex shrink-0 items-center gap-2">
+          <ViewTabs />
           <h2
-            className="max-w-[40%] truncate text-xs font-bold tracking-widest"
+            className="max-w-[20%] truncate text-xs font-bold tracking-widest"
             title={folder ?? undefined}
           >
             {folder === null ? "BIBLIOTHEK" : folder === "" ? "OHNE ORDNER" : folder.toUpperCase()}
@@ -389,7 +393,7 @@ export function LibraryPanel() {
                 <th className="w-14 px-2 py-1 font-medium">BPM</th>
                 <th className="w-14 px-2 py-1 font-medium">Tonart</th>
                 <th className="w-14 px-2 py-1 font-medium">Länge</th>
-                <th className="w-32 px-2 py-1" />
+                <th className="w-44 px-2 py-1" />
               </tr>
             </thead>
             <tbody>
@@ -421,7 +425,7 @@ export function LibraryPanel() {
                       </td>
                     )}
                     <td className="px-2 py-1 font-mono tabular-nums">
-                      {t.bpm || (t.bad ? "–" : "…")}
+                      {t.bpm ? Math.round(t.bpm * 10) / 10 : t.bad ? "–" : "…"}
                     </td>
                     <td
                       title={
@@ -441,6 +445,20 @@ export function LibraryPanel() {
                     </td>
                     <td className="px-2 py-0.5">
                       <div className="flex justify-end gap-1">
+                        <button
+                          type="button"
+                          aria-pressed={inMix.includes(t.id)}
+                          aria-label={`${t.name} zum Auto-Mix`}
+                          title="Zum Auto-Mix hinzufügen oder wieder herausnehmen"
+                          className={cn(
+                            rowBtn,
+                            "hover:border-primary",
+                            inMix.includes(t.id) && "border-primary bg-primary/20 text-primary",
+                          )}
+                          onClick={() => toggleSong(t.id)}
+                        >
+                          {inMix.includes(t.id) ? "✓ Mix" : "+ Mix"}
+                        </button>
                         <button
                           type="button"
                           aria-label={`${t.name} auf Deck A laden`}

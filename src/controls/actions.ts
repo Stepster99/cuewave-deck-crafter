@@ -4,9 +4,10 @@ import { decks } from "@/audio/decks";
 import { setCueMix, setHeadphoneVolume, setMasterVolume } from "@/audio/engine";
 import { echoOutDeck, phaseShift, syncPitch, xfadeGains, type XfadeCurve } from "@/audio/math";
 import { libLoad, libMove } from "@/library/library";
-import { useStore } from "@/store";
+import { log, useStore } from "@/store";
 import { BTN_KEYS, DECK_IDS, otherDeck, setPitchLimits, type DeckId } from "./defs";
-import { modes, PAD_LOOPS, toggleKill } from "./modes";
+import { hitPad, PADS, setBeatsVolume } from "@/beats/engine";
+import { modes, nextPadMode, padTarget, toggleKill } from "./modes";
 
 /** Echo amount the echo buttons switch to. */
 const ECHO_ON = 0.5;
@@ -175,7 +176,10 @@ const button =
         d.scratch = m.vinyl && m.touch;
         break;
       case "padMode":
-        m.padMode = m.padMode === "hotcue" ? "loops" : "hotcue";
+        m.padMode = nextPadMode(m.padMode);
+        log(
+          `Pads Deck ${dk}: ${{ hotcue: "HOT CUE", loops: "LOOPS", sampler: "SAMPLER" }[m.padMode]}`,
+        );
         break;
       case "acapella":
       case "instru": {
@@ -198,10 +202,8 @@ const button =
           d.hot[n] = null;
           d.onCues?.();
         } else if (k.startsWith("pad"))
-          // pad mode kept by the app: HOT CUE or LOOPS
-          actions[`${dk}.${m.padMode === "hotcue" ? `hc${n + 1}` : (PAD_LOOPS[n] ?? "loopoff")}`]?.(
-            1,
-          );
+          // pad mode kept by the app: HOT CUE, LOOPS or SAMPLER
+          actions[padTarget(dk, n + 1)]?.(1);
         else d.hotcue(n);
       }
     }
@@ -215,6 +217,7 @@ export const actions: Record<string, Action> = {
   master: setMasterVolume,
   hpvol: setHeadphoneVolume,
   cuemix: setCueMix,
+  smpvol: setBeatsVolume,
   "lib.up": (d) => {
     if (d > 0) libMove(-1);
   },
@@ -246,6 +249,12 @@ for (const dk of DECK_IDS) {
   for (const k of AXES) actions[`${dk}.${k}`] = axis(dk, k);
   for (const k of BTN_KEYS) actions[`${dk}.${k}`] = button(dk, k);
 }
+
+PADS.forEach((_, i) => {
+  actions[`smp${i + 1}`] = (v) => {
+    if (v > 0) hitPad(i);
+  };
+});
 
 /** Set an axis: updates the on-screen control and the audio engine. */
 export function setCtl(id: string, v: number) {

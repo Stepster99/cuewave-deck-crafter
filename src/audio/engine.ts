@@ -54,7 +54,22 @@ master.gain.value = 0.8;
  * for beat matching. Recording and headphones branch off before this delay.
  */
 const speakerDelay = ctx.createDelay(0.5);
-master.connect(speakerDelay).connect(ctx.destination);
+/**
+ * Safety limiter behind the master: two songs plus beats may add up to more than full scale.
+ * Below −1 dB it changes nothing; the gain takes back the node's built-in make-up gain.
+ */
+const limiter = new DynamicsCompressorNode(ctx, {
+  threshold: -1,
+  knee: 0,
+  ratio: 20,
+  attack: 0.001,
+  release: 0.08,
+});
+/** The finished signal: speakers, recording and the headphones' master part. */
+export const out = ctx.createGain();
+out.gain.value = 10 ** (-0.57 / 20);
+master.connect(limiter).connect(out);
+out.connect(speakerDelay).connect(ctx.destination);
 export const MAX_SPEAKER_DELAY = 400;
 export function setSpeakerDelay(ms: number) {
   speakerDelay.delayTime.setTargetAtTime(ms / 1000, ctx.currentTime, 0.02);
@@ -69,7 +84,7 @@ speakerDelay.delayTime.value = savedSpeakerDelay() / 1000;
 
 /** Recording target (master signal). */
 export const recDest = ctx.createMediaStreamDestination();
-master.connect(recDest);
+out.connect(recDest);
 
 /** Pre-fader listen bus. */
 export const cueBus = ctx.createGain();
@@ -82,7 +97,7 @@ hpMst.gain.value = 0;
 hpVol.gain.value = 0.8;
 const hpDest = ctx.createMediaStreamDestination();
 cueBus.connect(hpCue).connect(hpVol);
-master.connect(hpMst).connect(hpVol);
+out.connect(hpMst).connect(hpVol);
 hpVol.connect(hpDest);
 
 /** Second audio element that carries the headphone mix to its own output device. */

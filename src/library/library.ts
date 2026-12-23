@@ -332,7 +332,17 @@ export async function setTempo(dk: DeckId, change: { bpm?: number; grid?: number
   const bpm = change.bpm ? Math.round(clamp(change.bpm, 40, 250) * 100) / 100 : d.bpm;
   d.setBeat(bpm, change.grid ?? d.grid);
   const t = useStore.getState().tracks.find((x) => x.id === d.trackId);
-  if (t) await updateTrack({ ...t, bpm, grid: d.grid });
+  d.map = null; // made again with the corrected values
+  const one = change.grid !== undefined || t?.one;
+  if (t) await updateTrack({ ...t, bpm, grid: d.grid, ...(one ? { one } : {}) });
+}
+
+/** Tempo and "1" found by the exact beat detection: keep them with the track. */
+export async function saveBeats(dk: DeckId) {
+  const d = decks[dk];
+  const t = useStore.getState().tracks.find((x) => x.id === d.trackId);
+  if (t && d.map && !(t.bpm === d.bpm && t.grid === d.grid))
+    await updateTrack({ ...t, bpm: d.bpm, grid: d.grid });
 }
 
 /** First time on a deck: work out waveform, beat grid and (if still missing) BPM. The track can already play. */
