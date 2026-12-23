@@ -55,6 +55,13 @@ export function setRecFormat(f: RecFormat) {
   useStore.setState({ recFormat: f });
 }
 
+/** Local date and time for file names: 2026-12-23T07-54-21. */
+export function localStamp(d: Date) {
+  const p = (n: number) => String(n).padStart(2, "0");
+  const day = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return `${day}T${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
+}
+
 function concat(parts: Uint8Array[]): Uint8Array {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let o = 0;
@@ -89,7 +96,7 @@ export async function startRecording() {
     return;
   }
   const format = savedFormat();
-  const name = "mix-" + new Date().toISOString().slice(0, 19).replace(/:/g, "-");
+  const name = "mix-" + localStamp(new Date());
   const api = desktopApi();
   let diskId: number | null = null;
   let file: string | null = null;
