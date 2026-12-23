@@ -51,7 +51,7 @@ async function quickScan(t: Track): Promise<Partial<Track>> {
   }
   const buf = await decodeAudio(blob ?? (await trackBlob(t)));
   const a = await analyzeBuffer(buf, duration || buf.duration);
-  return { bpm: a.bpm, grid: a.grid, duration: a.duration };
+  return { bpm: a.bpm, key: a.key, grid: a.grid, duration: a.duration };
 }
 
 const SLOTS = Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
@@ -60,7 +60,7 @@ const missing = new Set<number>(); // e.g. USB drive not plugged in: next start 
 const results = new Map<number, Partial<Track>>();
 
 const isPending = (t: Track) =>
-  !t.bpm && !t.bad && !active.has(t.id) && !missing.has(t.id) && !results.has(t.id);
+  (!t.bpm || t.key === undefined) && !t.bad && !active.has(t.id) && !missing.has(t.id) && !results.has(t.id);
 const resting = () => decks.A.playing || decks.B.playing || useStore.getState().recording;
 
 /** Saves finished results together: one library update a second, not one per track. */
@@ -69,7 +69,10 @@ async function flush() {
   const done = new Map(results);
   const merge = (t: Track) => {
     const r = done.get(t.id);
-    return r && !t.bpm ? { ...t, ...r } : t;
+    if (!r) return t;
+    if (!t.bpm) return { ...t, ...r };
+    // Has a BPM already (maybe corrected by hand): only fill what is missing.
+    return { ...r, ...t, key: t.key ?? r.key ?? "" };
   };
   await putTracks(useStore.getState().tracks.filter((t) => done.has(t.id)).map(merge));
   useStore.setState((s) => ({ tracks: s.tracks.map(merge) }));

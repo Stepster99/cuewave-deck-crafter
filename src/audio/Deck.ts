@@ -17,6 +17,7 @@ export interface DeckTrack {
   src: string | Blob;
   id?: number;
   bpm: number;
+  key?: string;
   grid?: number;
   /** Missing until the track has been analysed. */
   peaks?: Float32Array;
@@ -44,6 +45,8 @@ export class Deck {
   rate = 1;
   pitchPct = 0;
   bpm = 0;
+  /** Camelot key, "" = unknown. */
+  key = "";
   /** Seconds to the first beat. */
   grid = 0;
   cuePt = 0;
@@ -160,6 +163,7 @@ export class Deck {
     this.hot = [0, 1, 2, 3].map((i) => t.hot?.[i] ?? null);
     this.loop = null;
     this.bpm = t.bpm;
+    this.key = t.key ?? "";
     this.grid = t.grid ?? 0;
     this.peaks = t.peaks ?? null;
     this.detail = t.detail ?? null;
@@ -169,9 +173,17 @@ export class Deck {
     this.onChange?.();
   }
 
+  /** Tempo or beat grid corrected by hand. */
+  setBeat(bpm: number, grid: number) {
+    this.bpm = bpm;
+    this.grid = grid;
+    this.applyRate(); // echo time follows the tempo
+    this.onChange?.();
+  }
+
   /** Analysis of the loaded track has finished (it may already be playing). */
-  setAnalysis(a: { bpm: number; grid: number; peaks: Float32Array; detail: Float32Array; duration: number }) {
-    Object.assign(this, { bpm: a.bpm, grid: a.grid, peaks: a.peaks, detail: a.detail, duration: a.duration });
+  setAnalysis(a: { bpm: number; key: string; grid: number; peaks: Float32Array; detail: Float32Array; duration: number }) {
+    Object.assign(this, { bpm: a.bpm, key: a.key, grid: a.grid, peaks: a.peaks, detail: a.detail, duration: a.duration });
     this.applyRate(); // echo time follows the tempo
     this.onChange?.();
   }

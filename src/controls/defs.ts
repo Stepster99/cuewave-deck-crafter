@@ -32,6 +32,13 @@ export const RANGES: Record<string, Range> = {
 for (const dk of DECK_IDS)
   for (const [k, r] of Object.entries(DECK_AXES)) RANGES[`${dk}.${k}`] = r;
 
+export const PITCH_RANGES = [8, 16, 50] as const;
+/** Travel of both pitch faders in ± %. */
+export function setPitchLimits(pct: number) {
+  const r = DECK_AXES["pitch"];
+  if (r) Object.assign(r, { min: -pct, max: pct });
+}
+
 export const BTN_KEYS = [
   "cue", "play", "sync", "keylock", "pfl", "nudgeP", "nudgeM", "hcdel",
   "loop1", "loop4", "loop8", "loopoff", "hc1", "hc2", "hc3", "hc4", "load",

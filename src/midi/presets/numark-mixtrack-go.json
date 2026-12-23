@@ -4,7 +4,7 @@
  "steps": [
   {"id": "A.jog", "ctl": "A.jog", "kind": "encoder", "text": "Drehe das Jogwheel von Deck A (links) am Rand hin und her", "element": "JOGWHEEL (Rand)", "fn": "Jogwheel Deck A: Scrub (pausiert) / Tempo-Bend (spielend)", "x": "left", "y": "top"},
   {"id": "A.jogTouch", "ctl": "A.jogTouch", "kind": "hold", "text": "Berühre das Jogwheel von Deck A (links) oben auf der Fläche", "element": "JOGWHEEL (Berührung)", "fn": "Scratch-Modus Deck A: bei Berührung scrubbt das Jogwheel statt das Tempo zu ziehen", "x": "left", "y": "top"},
-  {"id": "A.pitch", "ctl": "A.pitch", "kind": "axis", "text": "Schiebe den PITCH-Fader von Deck A (links) ganz nach oben und unten", "element": "PITCH-Fader", "fn": "Pitch Deck A (±8 %)", "x": "left", "y": "middle"},
+  {"id": "A.pitch", "ctl": "A.pitch", "kind": "axis", "text": "Schiebe den PITCH-Fader von Deck A (links) ganz nach oben und unten", "element": "PITCH-Fader", "fn": "Pitch Deck A", "x": "left", "y": "middle"},
   {"id": "A.play", "ctl": "A.play", "kind": "button", "text": "Drücke PLAY/PAUSE an Deck A (links)", "element": "PLAY/PAUSE", "fn": "Play/Pause Deck A", "x": "left", "y": "bottom"},
   {"id": "A.cue", "ctl": "A.cue", "kind": "button", "text": "Drücke CUE an Deck A (links)", "element": "CUE", "fn": "Cue Deck A", "x": "left", "y": "bottom"},
   {"id": "A.sync", "ctl": "A.sync", "kind": "button", "text": "Drücke SYNC an Deck A (links)", "element": "SYNC", "fn": "Sync Deck A", "x": "left", "y": "bottom"},
@@ -30,7 +30,7 @@
   {"id": "A.stems4", "ctl": null, "kind": "button", "text": "Pad-Modus STEMS: Drücke Pad 4 an Deck A (links)", "element": "PAD 4 (STEMS)", "fn": "noch ohne Funktion – kann übersprungen werden", "x": "left", "y": "bottom", "pad": {"deck": "A", "mode": "stems", "n": 4}},
   {"id": "B.jog", "ctl": "B.jog", "kind": "encoder", "text": "Drehe das Jogwheel von Deck B (rechts) am Rand hin und her", "element": "JOGWHEEL (Rand)", "fn": "Jogwheel Deck B: Scrub (pausiert) / Tempo-Bend (spielend)", "x": "right", "y": "top"},
   {"id": "B.jogTouch", "ctl": "B.jogTouch", "kind": "hold", "text": "Berühre das Jogwheel von Deck B (rechts) oben auf der Fläche", "element": "JOGWHEEL (Berührung)", "fn": "Scratch-Modus Deck B: bei Berührung scrubbt das Jogwheel statt das Tempo zu ziehen", "x": "right", "y": "top"},
-  {"id": "B.pitch", "ctl": "B.pitch", "kind": "axis", "text": "Schiebe den PITCH-Fader von Deck B (rechts) ganz nach oben und unten", "element": "PITCH-Fader", "fn": "Pitch Deck B (±8 %)", "x": "right", "y": "middle"},
+  {"id": "B.pitch", "ctl": "B.pitch", "kind": "axis", "text": "Schiebe den PITCH-Fader von Deck B (rechts) ganz nach oben und unten", "element": "PITCH-Fader", "fn": "Pitch Deck B", "x": "right", "y": "middle"},
   {"id": "B.play", "ctl": "B.play", "kind": "button", "text": "Drücke PLAY/PAUSE an Deck B (rechts)", "element": "PLAY/PAUSE", "fn": "Play/Pause Deck B", "x": "right", "y": "bottom"},
   {"id": "B.cue", "ctl": "B.cue", "kind": "button", "text": "Drücke CUE an Deck B (rechts)", "element": "CUE", "fn": "Cue Deck B", "x": "right", "y": "bottom"},
   {"id": "B.sync", "ctl": "B.sync", "kind": "button", "text": "Drücke SYNC an Deck B (rechts)", "element": "SYNC", "fn": "Sync Deck B", "x": "right", "y": "bottom"},

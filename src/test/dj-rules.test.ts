@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { computePeaks, detectBeatOffset, detectBPM } from "@/audio/analysis";
 import { beatOffset, cueMixGains, echoOutDeck, snapToBeat, echoDelay, faderGain, filterSetting, phaseShift, syncPitch, xfadeGains } from "@/audio/math";
-import { posToValue, valueToPos } from "@/controls/defs";
+import { camelot, detectKey, keyName, keysMatch } from "@/audio/key";
+import { posToValue, setPitchLimits, valueToPos } from "@/controls/defs";
+import { fits } from "@/library/match";
 import { absValue, assign, learnMode, ledMessage, parseMidi, relDelta } from "@/midi/mapping";
 
 describe("quantize and beat display", () => {
@@ -185,5 +187,51 @@ describe("Fade FX echo-out", () => {
     expect(echoOutDeck({ A: true, B: true }, 0.2)).toBe("A");
     expect(echoOutDeck({ A: true, B: true }, 0.8)).toBe("B");
     expect(echoOutDeck({ A: false, B: false }, 0.5)).toBeNull();
+  });
+});
+
+describe("musical key", () => {
+  it("uses the Camelot wheel", () => {
+    expect([camelot(0, false), camelot(9, true), camelot(7, false), camelot(4, true), camelot(8, true)]).toEqual(["8B", "8A", "9B", "9A", "1A"]);
+    expect(keyName("8A")).toBe("a-Moll");
+    expect(new Set(Array.from({ length: 24 }, (_, i) => camelot(i % 12, i > 11))).size).toBe(24);
+  });
+  it("knows which keys mix", () => {
+    expect(["8A", "8B", "7A", "9A"].every((k) => keysMatch("8A", k))).toBe(true);
+    expect(["9B", "10A", "2A", "", undefined].some((k) => keysMatch("8A", k))).toBe(false);
+    expect(keysMatch("12B", "1B")).toBe(true);
+    const t = { id: 1, name: "x", bpm: 126, key: "9A", duration: 1, added: 0 };
+    expect(fits(t, { key: "8A", bpm: 128 })).toBe(true);
+    expect(fits({ ...t, bpm: 100 }, { key: "8A", bpm: 128 })).toBe(false);
+  });
+  it("hears the key of a chord progression, in every transposition", () => {
+    const sr = 44100;
+    // degrees in semitones: I-IV-V-I and i-iv-v-i (natural minor), with bass and overtones
+    const songs = { major: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], minor: [[0, 3, 7], [5, 8, 12], [7, 10, 14], [0, 3, 7]] };
+    for (const root of [0, 5, 10])
+      for (const mode of ["major", "minor"] as const) {
+        const d = new Float32Array(sr * 24);
+        songs[mode].forEach((chord, c) => {
+          for (const n of [...chord, chord[0]! - 12])
+            for (let h = 1; h <= 3; h++) {
+              const w = (2 * Math.PI * 261.63 * 2 ** ((n + root) / 12) * h) / sr;
+              for (let i = c * 6 * sr; i < (c + 1) * 6 * sr; i++) d[i]! += (0.1 / h) * Math.sin(w * i);
+            }
+        });
+        for (let i = 0; i < d.length; i++) if (i % 22050 < 900) d[i]! += 0.6 * (((i * 7919) % 1000) / 500 - 1); // drums
+        expect(detectKey(d, sr)).toBe(camelot(root, mode === "minor"));
+      }
+    expect(detectKey(new Float32Array(sr * 20), sr)).toBe("");
+  });
+});
+
+describe("pitch range", () => {
+  it("widens fader travel and SYNC", () => {
+    setPitchLimits(16);
+    expect(posToValue("A.pitch", 1)).toBe(16);
+    expect(valueToPos("B.pitch", 0)).toBe(0.5);
+    setPitchLimits(8);
+    expect(posToValue("A.pitch", 0)).toBe(-8);
+    expect(syncPitch(100, 112, 16)).toBeCloseTo(12, 6);
   });
 });

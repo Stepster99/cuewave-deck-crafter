@@ -23,7 +23,7 @@ export function initApp() {
     d.onCues = () => void saveCues(dk).catch(() => log("Cue-Punkte konnten nicht gespeichert werden"));
     d.onChange = () =>
       useStore.setState((s) => ({
-        deckMeta: { ...s.deckMeta, [dk]: { title: d.title, bpm: d.bpm, duration: d.duration } },
+        deckMeta: { ...s.deckMeta, [dk]: { title: d.title, bpm: d.bpm, key: d.key, duration: d.duration } },
       }));
   }
 

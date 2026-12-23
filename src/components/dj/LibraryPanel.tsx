@@ -1,9 +1,10 @@
-import { ChevronRight, Folder, FolderInput, FolderOpen, Library, Loader2, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Folder, FolderInput, FolderOpen, Library, Loader2, Music2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { keyName, keysMatch } from "@/audio/key";
 import { fmtTime } from "@/audio/math";
 import {
   collectDropped, folderTree, fromFolderInput, importFiles, isAudio, loadToDeck, moveTrack, removeFolder,
-  removeTrack, TRACK_MIME, visible, type FolderNode,
+  matchDeck, removeTrack, TRACK_MIME, visible, type FolderNode,
 } from "@/library/library";
 import { cn } from "@/lib/utils";
 import { useStore, type LibSort } from "@/store";
@@ -196,6 +197,9 @@ export function LibraryPanel() {
   const scan = useStore((s) => s.scan);
   const importing = useStore((s) => s.importing);
   const ready = useStore((s) => s.libReady);
+  const match = useStore((s) => s.match);
+  const refDeck = useStore(matchDeck);
+  const ref = useStore((s) => (refDeck ? s.deckMeta[refDeck] : null));
   const rows = visible();
   const file = useRef<HTMLInputElement>(null);
   // Only the rows in view are drawn, so 10,000 tracks scroll as smoothly as ten.
@@ -261,9 +265,19 @@ export function LibraryPanel() {
               { value: "added", label: "Neueste" },
               { value: "name", label: "Name" },
               { value: "bpm", label: "BPM" },
+              { value: "key", label: "Tonart" },
             ]}
             className="h-7 w-24"
           />
+          <button
+            type="button"
+            aria-pressed={match}
+            onClick={() => useStore.setState({ match: !match, sel: 0 })}
+            title="Nur Lieder zeigen, die zum laufenden Deck passen: Tonart harmonisch, Tempo höchstens 8 % entfernt"
+            className={cn(headBtn, match && "border-primary bg-primary/20 text-primary")}
+          >
+            <Music2 className="size-3.5" /> Passend{match && refDeck ? ` zu ${refDeck}` : ""}
+          </button>
           {importing && (
             <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-primary" role="status">
               <Loader2 className="size-3.5 animate-spin" /> Import {importing.done}/{importing.total}
@@ -272,10 +286,10 @@ export function LibraryPanel() {
           {scan && !importing && (
             <span
               className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground"
-              title="BPM und Länge werden im Hintergrund ermittelt. Während Musik läuft, macht die Analyse Pause."
+              title="BPM, Tonart und Länge werden im Hintergrund ermittelt. Während Musik läuft, macht die Analyse Pause."
             >
               {!scan.resting && <Loader2 className="size-3 animate-spin" />}
-              BPM {scan.resting ? "pausiert" : "folgt"}: {scan.left.toLocaleString("de-DE")}
+              Analyse {scan.resting ? "pausiert" : "läuft"}: {scan.left.toLocaleString("de-DE")}
             </span>
           )}
           <button type="button" onClick={() => file.current?.click()} className={cn(headBtn, "border-primary bg-primary text-primary-foreground")}>
@@ -308,6 +322,7 @@ export function LibraryPanel() {
                 <th className="px-2.5 py-1 font-medium">Titel</th>
                 {showFolder && <th className="w-[22%] px-2 py-1 font-medium">Ordner</th>}
                 <th className="w-14 px-2 py-1 font-medium">BPM</th>
+                <th className="w-14 px-2 py-1 font-medium">Tonart</th>
                 <th className="w-14 px-2 py-1 font-medium">Länge</th>
                 <th className="w-32 px-2 py-1" />
               </tr>
@@ -334,6 +349,12 @@ export function LibraryPanel() {
                   <td className="truncate px-2.5 py-1 font-medium">{t.name}</td>
                   {showFolder && <td className="truncate px-2 py-1 text-muted-foreground">{t.folder || "–"}</td>}
                   <td className="px-2 py-1 font-mono tabular-nums">{t.bpm || (t.bad ? "–" : "…")}</td>
+                  <td
+                    title={t.key ? `${keyName(t.key)}${ref && keysMatch(t.key, ref.key) ? ` – passt zu Deck ${refDeck}` : ""}` : undefined}
+                    className={cn("px-2 py-1 font-mono", ref && keysMatch(t.key, ref.key) && "font-bold text-vu-green")}
+                  >
+                    {t.key || (t.key === undefined && !t.bad ? "…" : "–")}
+                  </td>
                   <td className="px-2 py-1 font-mono tabular-nums">{t.duration ? fmtTime(t.duration) : t.bad ? "–" : "…"}</td>
                   <td className="px-2 py-0.5">
                     <div className="flex justify-end gap-1">
@@ -369,9 +390,11 @@ export function LibraryPanel() {
               {last < rows.length && <tr aria-hidden style={{ height: (rows.length - last) * ROW }} />}
               {ready && !rows.length && (
                 <tr>
-                  <td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">
+                  <td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">
                     {tracks.length
-                      ? "Keine Treffer."
+                      ? match
+                        ? "Kein passendes Lied – „Passend“ ausschalten, um alle zu sehen."
+                        : "Keine Treffer."
                       : "Noch keine Tracks – Ordner oder Dateien vom PC hierher ziehen."}
                   </td>
                 </tr>

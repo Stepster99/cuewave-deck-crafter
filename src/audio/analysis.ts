@@ -3,6 +3,8 @@
  * The pure functions run inside a Web Worker (analysis.worker.ts); decoding happens on the
  * main thread because decodeAudioData is not available in workers.
  */
+import { detectKey } from "./key";
+
 export const PEAK_COUNT = 1200;
 /** Peaks per second for the zoomed, scrolling waveform. */
 export const DETAIL_RATE = 100;
@@ -95,6 +97,7 @@ export interface AnalysisRequest {
 export interface AnalysisResult {
   id: number;
   bpm: number;
+  key: string;
   grid: number;
   peaks: Float32Array;
   detail: Float32Array;
@@ -128,13 +131,13 @@ export async function analyzeBuffer(buf: AudioBuffer, duration = buf.duration) {
       const req: AnalysisRequest = { id, data, sampleRate, duration };
       w.postMessage(req, [data.buffer]);
     });
-    return { bpm: res.bpm, grid: res.grid, peaks: res.peaks, detail: res.detail, duration };
+    return { bpm: res.bpm, key: res.key, grid: res.grid, peaks: res.peaks, detail: res.detail, duration };
   } catch {
     // Worker unavailable: analyse on the main thread instead.
     worker = null;
     const copy = buf.getChannelData(0);
     const bpm = detectBPM(copy, sampleRate, duration);
     const grid = detectBeatOffset(copy, sampleRate, duration, bpm);
-    return { bpm, grid, peaks: computePeaks(copy), detail: computePeaks(copy, detailCount(duration)), duration };
+    return { bpm, key: detectKey(copy, sampleRate), grid, peaks: computePeaks(copy), detail: computePeaks(copy, detailCount(duration)), duration };
   }
 }

@@ -1,10 +1,12 @@
 import { desktopApi } from "@/desktop/bridge";
 import { analyzeBuffer } from "@/audio/analysis";
 import { decks } from "@/audio/decks";
+import { keyOrder } from "@/audio/key";
 import { clamp } from "@/audio/math";
 import type { DeckId } from "@/controls/defs";
-import { askConfirm, log, logSoon, useStore, type LibSort } from "@/store";
+import { askConfirm, log, logSoon, useStore, type LibSort, type UiState } from "@/store";
 import { addTracks, allTracks, deleteTracks, getWaves, putTracks, putWaves, type Track } from "./db";
+import { fits, type MatchRef } from "./match";
 import { decodeAudio } from "./scan";
 import { trackBlob, trackSource } from "./source";
 
@@ -17,13 +19,26 @@ export const inFolder = (t: Track, f: string | null) =>
 
 const byName = new Intl.Collator("de", { numeric: true });
 
-export function visibleTracks(tracks: Track[], search: string, sort: LibSort, folder: string | null = null): Track[] {
+export const matchDeck = (s: UiState): DeckId | null => {
+  const on = (d: DeckId) => !!s.leds[`${d}.play`];
+  const loaded = (d: DeckId) => !!s.deckMeta[d].title;
+  if (on("A") && on("B")) return (s.ctl["xfader"] ?? 0.5) <= 0.5 ? "A" : "B";
+  return on("A") ? "A" : on("B") ? "B" : loaded("A") ? "A" : loaded("B") ? "B" : null;
+};
+
+export function visibleTracks(
+  tracks: Track[],
+  search: string,
+  sort: LibSort,
+  folder: string | null = null,
+  match: MatchRef | null = null,
+): Track[] {
   const q = search.toLowerCase();
   const bpm = (t: Track) => t.bpm || Infinity; // not analysed yet: last
   return tracks
-    .filter((t) => inFolder(t, folder) && (t.name.toLowerCase().includes(q) || (t.folder ?? "").toLowerCase().includes(q)))
+    .filter((t) => inFolder(t, folder) && (!match || fits(t, match)) && (t.name.toLowerCase().includes(q) || (t.folder ?? "").toLowerCase().includes(q)))
     .sort((a, b) =>
-      sort === "name" ? byName.compare(a.name, b.name) : sort === "bpm" ? (bpm(a) === bpm(b) ? 0 : bpm(a) - bpm(b)) : b.added - a.added,
+      sort === "name" ? byName.compare(a.name, b.name) : sort === "bpm" ? (bpm(a) === bpm(b) ? 0 : bpm(a) - bpm(b)) : sort === "key" ? keyOrder(a.key) - keyOrder(b.key) || bpm(a) - bpm(b) || 0 : b.added - a.added,
     );
 }
 
@@ -31,9 +46,11 @@ export function visibleTracks(tracks: Track[], search: string, sort: LibSort, fo
 let shown: { key: unknown[]; rows: Track[] } | null = null;
 export const visible = () => {
   const s = useStore.getState();
-  const key = [s.tracks, s.search, s.sort, s.folder];
+  const deck = s.match ? matchDeck(s) : null;
+  const ref = deck ? s.deckMeta[deck] : null;
+  const key = [s.tracks, s.search, s.sort, s.folder, ref?.key, ref?.bpm];
   if (!shown || shown.key.some((k, i) => k !== key[i]))
-    shown = { key, rows: visibleTracks(s.tracks, s.search, s.sort, s.folder) };
+    shown = { key, rows: visibleTracks(s.tracks, s.search, s.sort, s.folder, ref) };
   return shown.rows;
 };
 
@@ -267,6 +284,16 @@ export async function saveCues(dk: DeckId) {
   if (t) await updateTrack({ ...t, cue: d.cuePt, hot: [...d.hot] });
 }
 
+/** Correct the deck's tempo or beat grid by hand; stored with the track. */
+export async function setTempo(dk: DeckId, change: { bpm?: number; grid?: number }) {
+  const d = decks[dk];
+  if (!d.duration) return;
+  const bpm = change.bpm ? Math.round(clamp(change.bpm, 40, 250) * 100) / 100 : d.bpm;
+  d.setBeat(bpm, change.grid ?? d.grid);
+  const t = useStore.getState().tracks.find((x) => x.id === d.trackId);
+  if (t) await updateTrack({ ...t, bpm, grid: d.grid });
+}
+
 /** First time on a deck: work out waveform, beat grid and (if still missing) BPM. The track can already play. */
 async function analyseForDeck(dk: DeckId, t: Track) {
   try {
@@ -274,10 +301,10 @@ async function analyseForDeck(dk: DeckId, t: Track) {
     await putWaves(t.id, a);
     const cur = useStore.getState().tracks.find((x) => x.id === t.id);
     if (!cur) return; // removed meanwhile
-    const u = { ...cur, bpm: cur.bpm || a.bpm, grid: cur.grid ?? a.grid, duration: a.duration };
+    const u = { ...cur, bpm: cur.bpm || a.bpm, key: cur.key ?? a.key, grid: cur.grid ?? a.grid, duration: a.duration };
     await updateTrack(u);
     const d = decks[dk];
-    if (d.trackId === t.id) d.setAnalysis({ ...a, bpm: u.bpm, grid: u.grid });
+    if (d.trackId === t.id) d.setAnalysis({ ...a, bpm: u.bpm, key: u.key, grid: u.grid });
   } catch {
     log(`„${t.name}“ konnte nicht analysiert werden`);
   }

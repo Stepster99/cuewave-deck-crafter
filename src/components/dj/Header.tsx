@@ -4,7 +4,10 @@ import { revealLastRecording, setRecFormat, toggleRecording } from "@/audio/reco
 import { recTime } from "@/audio/wav";
 import { desktopApi } from "@/desktop/bridge";
 import { chooseHeadphoneOutput, chooseMasterOutput, unlockDevices } from "@/audio/outputs";
-import { audioStats, bufferSize, setBufferSize, type BufferSize } from "@/audio/engine";
+import {
+  audioStats, bufferSize, MAX_SPEAKER_DELAY, savedSpeakerDelay, setBufferSize, setSpeakerDelay, startClickTest,
+  type BufferSize,
+} from "@/audio/engine";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { setQuantize } from "@/controls/actions";
 import { HIDDEN_CTLS, HIDDEN_LABELS } from "@/controls/defs";
@@ -164,6 +167,7 @@ export function Header() {
               ]}
             />
           </Label>
+          <SpeakerDelay />
           <AudioStats />
         </PopoverContent>
       </Popover>
@@ -208,6 +212,39 @@ export function Header() {
         </button>
       )}
     </header>
+  );
+}
+
+/** Lines up wireless headphones with the speakers. */
+function SpeakerDelay() {
+  const [ms, setMs] = useState(savedSpeakerDelay);
+  const [testing, setTesting] = useState(false);
+  useEffect(() => (testing ? startClickTest() : undefined), [testing]);
+  return (
+    <Label text={`Funk-Kopfhörer ausgleichen: ${ms} ms`}>
+      <input
+        type="range"
+        min={0}
+        max={MAX_SPEAKER_DELAY}
+        step={5}
+        value={ms}
+        aria-label="Lautsprecher verzögern (ms)"
+        onChange={(e) => {
+          setMs(Number(e.target.value));
+          setSpeakerDelay(Number(e.target.value));
+        }}
+        className="accent-primary"
+      />
+      <button
+        type="button"
+        aria-pressed={testing}
+        onClick={() => setTesting(!testing)}
+        title="Klick auf Lautsprechern und Kopfhörer: Regler schieben, bis beide genau zusammenfallen"
+        className={cn(btn, "justify-center normal-case tracking-normal text-foreground", testing && "border-primary bg-primary/20 text-primary")}
+      >
+        {testing ? "Test-Klick stoppen" : "Test-Klick auf beiden abspielen"}
+      </button>
+    </Label>
   );
 }
 

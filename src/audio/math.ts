@@ -47,9 +47,9 @@ export function filterSetting(v: number): FilterSetting {
 /** Echo delay time = 3/4 beat at the current playback rate. */
 export const echoDelay = (beatLen: number, rate: number) => clamp((beatLen * 0.75) / rate, 0.01, 2);
 
-/** Pitch (in %) a deck needs to match another deck's effective BPM, limited to ±8 %. */
-export const syncPitch = (ownBpm: number, targetEffectiveBpm: number) =>
-  clamp((targetEffectiveBpm / ownBpm - 1) * 100, -8, 8);
+/** Pitch (in %) a deck needs to match another deck's effective BPM, limited to the fader's range. */
+export const syncPitch = (ownBpm: number, targetEffectiveBpm: number, range = 8) =>
+  clamp((targetEffectiveBpm / ownBpm - 1) * 100, -range, range);
 
 /** Seconds to shift a deck so its beat phase matches the other deck's. */
 export function phaseShift(ownPos: number, ownBeat: number, otherPos: number, otherBeat: number, ownGrid = 0, otherGrid = 0) {

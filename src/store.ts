@@ -1,18 +1,19 @@
 /** UI state. The audio engine lives outside React and pushes changes in here. */
 import { create } from "zustand";
-import { RANGES, type DeckId } from "@/controls/defs";
+import { PITCH_RANGES, RANGES, setPitchLimits, type DeckId } from "@/controls/defs";
 import type { Track } from "@/library/db";
 
 export interface DeckMeta {
   title: string;
   bpm: number;
+  key: string;
   duration: number;
 }
 export interface Device {
   id: string;
   label: string;
 }
-export type LibSort = "added" | "name" | "bpm";
+export type LibSort = "added" | "name" | "bpm" | "key";
 
 export interface UiState {
   ctl: Record<string, number>;
@@ -42,6 +43,10 @@ export interface UiState {
   xfCurve: "soft" | "normal" | "cut";
   echoOut: boolean;
   quantize: boolean;
+  /** Pitch fader range in ± %. */
+  pitchRange: number;
+  /** Library shows only tracks that fit the running deck (key and tempo). */
+  match: boolean;
   /** Start time of the running recording (ms), null when not recording. */
   recStart: number | null;
   /** File of the last finished recording (desktop app only). */
@@ -52,7 +57,13 @@ export interface UiState {
   confirm: { text: string; action: string; resolve: (ok: boolean) => void } | null;
 }
 
-const emptyDeck: DeckMeta = { title: "", bpm: 0, duration: 0 };
+const emptyDeck: DeckMeta = { title: "", bpm: 0, key: "", duration: 0 };
+
+const pitchRange = (() => {
+  const v = typeof localStorage !== "undefined" ? Number(localStorage.getItem("webdj-pitch-range")) : 8;
+  return PITCH_RANGES.find((r) => r === v) ?? 8;
+})();
+setPitchLimits(pitchRange);
 
 export const useStore = create<UiState>(() => ({
   ctl: Object.fromEntries(Object.entries(RANGES).map(([k, r]) => [k, r.def])),
@@ -75,6 +86,8 @@ export const useStore = create<UiState>(() => ({
   sel: 0,
   recording: false,
   echoOut: false,
+  pitchRange,
+  match: false,
   quantize: typeof localStorage === "undefined" || localStorage.getItem("webdj-quantize") !== "off",
   xfCurve: ((): "soft" | "normal" | "cut" => {
     const c = typeof localStorage !== "undefined" ? localStorage.getItem("webdj-xfcurve") : null;

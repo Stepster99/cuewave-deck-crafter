@@ -10,6 +10,8 @@ export interface Track {
   path?: string;
   /** 0 = not analysed yet. */
   bpm: number;
+  /** Key in Camelot notation, "8A"; "" = none found, missing = not analysed yet. */
+  key?: string;
   /** The file could not be decoded: do not try again. */
   bad?: boolean;
   /** Seconds to the first beat (beat grid); missing in tracks added before 1.0.8. */

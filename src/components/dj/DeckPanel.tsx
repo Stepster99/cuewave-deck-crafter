@@ -1,6 +1,7 @@
 import { FolderOpen, Headphones, Lock, Pause, Play } from "lucide-react";
 import { useRef, useState } from "react";
 import { decks } from "@/audio/decks";
+import { keyName } from "@/audio/key";
 import { fmtTime } from "@/audio/math";
 import type { DeckId } from "@/controls/defs";
 import { addAndLoad, loadTrackId, TRACK_MIME } from "@/library/library";
@@ -10,6 +11,7 @@ import { Fader, Pad } from "./Controls";
 import { Jog } from "./Jog";
 import { setText, useFrame } from "./useFrame";
 import { BeatView } from "./BeatView";
+import { TempoMenu } from "./TempoMenu";
 import { Waveform } from "./Waveform";
 
 const num = "shrink-0 font-mono text-sm font-semibold tabular-nums";
@@ -17,6 +19,7 @@ const num = "shrink-0 font-mono text-sm font-semibold tabular-nums";
 export function DeckPanel({ id }: { id: DeckId }) {
   const meta = useStore((s) => s.deckMeta[id]);
   const pitch = useStore((s) => s.ctl[`${id}.pitch`] ?? 0);
+  const range = useStore((s) => s.pitchRange);
   const playing = useStore((s) => !!s.leds[`${id}.play`]);
   const dk = decks[id];
   const time = useRef<HTMLSpanElement>(null);
@@ -65,9 +68,14 @@ export function DeckPanel({ id }: { id: DeckId }) {
         </h2>
         <span ref={time} className={num} title="Zeit">0:00</span>
         <span ref={remain} className={cn(num, "text-muted-foreground")} title="Restzeit">-0:00</span>
-        <span className={cn(num, "text-deck")} title="BPM">
-          <span ref={bpm}>–</span>
-        </span>
+        <TempoMenu id={id}>
+          <span ref={bpm} className={cn(num, "text-deck")}>–</span>
+        </TempoMenu>
+        {meta.key && (
+          <span className={num} title={`Tonart: ${keyName(meta.key)}`} data-testid={`key-${id}`}>
+            {meta.key}
+          </span>
+        )}
         <span className={cn(num, "w-14 text-right text-muted-foreground")} title="Pitch">
           {(pitch >= 0 ? "+" : "") + pitch.toFixed(1)}%
         </span>
@@ -122,7 +130,7 @@ export function DeckPanel({ id }: { id: DeckId }) {
             </div>
           </div>
         </div>
-        <Fader id={`${id}.pitch`} label="Pitch ±8%" vertical length={112} />
+        <Fader id={`${id}.pitch`} label={`Pitch ±${range}%`} vertical length={112} />
       </div>
 
       <div className="flex shrink-0 items-center justify-between gap-2">

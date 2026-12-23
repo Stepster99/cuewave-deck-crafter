@@ -49,7 +49,20 @@ export function audioStats() {
 
 export const master = ctx.createGain();
 master.gain.value = 0.8;
-master.connect(ctx.destination);
+/**
+ * Wireless headphones play late. Holding the speakers back by the same time lines both up again
+ * for beat matching. Recording and headphones branch off before this delay.
+ */
+const speakerDelay = ctx.createDelay(0.5);
+master.connect(speakerDelay).connect(ctx.destination);
+export const MAX_SPEAKER_DELAY = 400;
+export function setSpeakerDelay(ms: number) {
+  speakerDelay.delayTime.setTargetAtTime(ms / 1000, ctx.currentTime, 0.02);
+  localStorage.setItem("webdj-speaker-delay", String(ms));
+}
+export const savedSpeakerDelay = () =>
+  Math.max(0, Math.min(MAX_SPEAKER_DELAY, Number(localStorage.getItem("webdj-speaker-delay")) || 0));
+speakerDelay.delayTime.value = savedSpeakerDelay() / 1000;
 
 /** Recording target (master signal). */
 export const recDest = ctx.createMediaStreamDestination();
@@ -73,6 +86,26 @@ hpVol.connect(hpDest);
 const hpEl: SinkElement = new Audio();
 hpEl.srcObject = hpDest.stream;
 hpEl.muted = true; // only active once a headphone device is chosen
+
+/** Test clicks on speakers and headphones at once, to set the delay by ear. Returns the stop function. */
+export function startClickTest() {
+  void ctx.resume();
+  const click = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.03), ctx.sampleRate);
+  const d = click.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = 0.5 * Math.sin(i * 0.15) * Math.exp(-i / 250);
+  const loop = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); // one click a second
+  loop.copyToChannel(d, 0);
+  const src = ctx.createBufferSource();
+  src.buffer = loop;
+  src.loop = true;
+  src.connect(speakerDelay);
+  src.connect(hpVol);
+  src.start();
+  return () => {
+    src.stop();
+    src.disconnect();
+  };
+}
 
 export const hasSinkId = typeof ctx.setSinkId === "function";
 export const hasMidi = "requestMIDIAccess" in navigator;

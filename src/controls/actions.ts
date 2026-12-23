@@ -5,7 +5,7 @@ import { setCueMix, setHeadphoneVolume, setMasterVolume } from "@/audio/engine";
 import { echoOutDeck, phaseShift, syncPitch, xfadeGains, type XfadeCurve } from "@/audio/math";
 import { libLoad, libMove } from "@/library/library";
 import { useStore } from "@/store";
-import { BTN_KEYS, DECK_IDS, otherDeck, type DeckId } from "./defs";
+import { BTN_KEYS, DECK_IDS, otherDeck, setPitchLimits, type DeckId } from "./defs";
 import { modes, PAD_LOOPS, toggleKill } from "./modes";
 
 /** Echo amount the echo buttons switch to. */
@@ -48,6 +48,13 @@ async function echoOut() {
     echoOutBusy = false;
     useStore.setState({ echoOut: false });
   }
+}
+/** Range of both pitch faders; the current tempo stays unless it lies outside. */
+export function setPitchRange(pct: number) {
+  setPitchLimits(pct);
+  localStorage.setItem("webdj-pitch-range", String(pct));
+  useStore.setState({ pitchRange: pct });
+  for (const dk of DECK_IDS) setCtl(`${dk}.pitch`, Math.max(-pct, Math.min(pct, ctlNow(`${dk}.pitch`))));
 }
 export function setQuantize(on: boolean) {
   Deck.quantize = on;
@@ -100,7 +107,7 @@ const button = (dk: DeckId, k: (typeof BTN_KEYS)[number]): Action => (v) => {
     case "sync": {
       const o = decks[otherDeck(dk)];
       if (!d.bpm || !o.bpm) return;
-      setCtl(`${dk}.pitch`, syncPitch(d.bpm, o.bpm * o.rate)); // tempo
+      setCtl(`${dk}.pitch`, syncPitch(d.bpm, o.bpm * o.rate, useStore.getState().pitchRange)); // tempo
       if (o.playing && d.playing) // beat phase
         d.seek(d.pos() + phaseShift(d.pos(), d.beatLen(), o.pos(), o.beatLen(), d.grid, o.grid));
       break;
