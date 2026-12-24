@@ -278,7 +278,8 @@ function face(
       big: String(ROUNDS - s.rounds),
       under: "Fragen noch",
       head: s.note || "Hörst du einen Bass oder zwei?",
-      text: s.answer !== null ? "Gleich kommt die nächste Frage." : "Lass dir Zeit. Es gibt keine Uhr.",
+      text:
+        s.answer !== null ? "Gleich kommt die nächste Frage." : "Lass dir Zeit. Es gibt keine Uhr.",
     };
   if (l.blind || s.help === 2)
     return {
