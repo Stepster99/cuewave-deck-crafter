@@ -16,6 +16,8 @@ export interface Track {
   bad?: boolean;
   /** Seconds to the first beat (beat grid); missing in tracks added before 1.0.8. */
   grid?: number;
+  /** Loudness in LUFS, measured when the track is first put on a deck. */
+  loud?: number;
   /** Saved cue point and hot cues (seconds). */
   cue?: number;
   hot?: (number | null)[];

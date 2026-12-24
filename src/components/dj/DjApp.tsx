@@ -14,11 +14,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/store";
+import { useTrainer } from "@/trainer/run";
 import { DeckPanel } from "./DeckPanel";
 import { useFitScreen } from "./fit";
 import { Header } from "./Header";
 import { LibraryPanel } from "./LibraryPanel";
 import { Mixer } from "./Mixer";
+import { TrainerHints, TrainerPanel } from "./TrainerPanel";
 import { Wizard } from "./Wizard";
 
 function BrowserBanner() {
@@ -59,6 +61,8 @@ function ConfirmDialog() {
 export default function DjApp() {
   const learn = useStore((s) => s.learn);
   const fit = useFitScreen();
+  const trainer = useTrainer((s) => s.open);
+  const live = useTrainer((s) => s.stage === "live");
   useEffect(initApp, []);
 
   return (
@@ -77,9 +81,13 @@ export default function DjApp() {
           <Mixer />
           <DeckPanel id="B" />
         </div>
-        <LibraryPanel />
+        <div className="flex min-h-0 flex-1 gap-2">
+          {(!trainer || live) && <LibraryPanel />}
+          {trainer && <TrainerPanel />}
+        </div>
       </main>
       <ConfirmDialog />
+      {trainer && live && <TrainerHints />}
       <Wizard />
     </div>
   );

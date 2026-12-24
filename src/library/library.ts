@@ -310,7 +310,8 @@ export async function loadToDeck(dk: DeckId, t: Track) {
   }
   d.loadTrack({ ...t, ...waves, src });
   log(`Deck ${dk}: ${t.name}`);
-  if (!t.bpm || t.grid === undefined || !waves?.detail) void analyseForDeck(dk, t);
+  if (!t.bpm || t.grid === undefined || t.loud === undefined || !waves?.detail)
+    void analyseForDeck(dk, t);
 }
 
 const updateTrack = async (u: Track) => {
@@ -347,6 +348,7 @@ async function analyseForDeck(dk: DeckId, t: Track) {
       bpm: cur.bpm || a.bpm,
       key: cur.key ?? a.key,
       grid: cur.grid ?? a.grid,
+      loud: a.loud,
       duration: a.duration,
     };
     await updateTrack(u);

@@ -63,6 +63,12 @@ export function setQuantize(on: boolean) {
   localStorage.setItem("webdj-quantize", on ? "on" : "off");
   useStore.setState({ quantize: on });
 }
+export function setLevel(on: boolean) {
+  Deck.level = on;
+  localStorage.setItem("webdj-level", on ? "on" : "off");
+  useStore.setState({ level: on });
+  for (const dk of DECK_IDS) decks[dk].applyGain(0.1);
+}
 export function setXfadeCurve(c: XfadeCurve) {
   localStorage.setItem("webdj-xfcurve", c);
   useStore.setState({ xfCurve: c });
@@ -258,3 +264,4 @@ export const press = (id: string, down: boolean) => actions[id]?.(down ? 1 : 0);
 
 applyXfade(0.5);
 Deck.quantize = useStore.getState().quantize;
+Deck.level = useStore.getState().level;

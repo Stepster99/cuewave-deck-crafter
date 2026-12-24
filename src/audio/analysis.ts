@@ -4,6 +4,7 @@
  * main thread because decodeAudioData is not available in workers.
  */
 import { detectKey } from "./key";
+import { measureLoudness } from "./loudness";
 
 export const PEAK_COUNT = 1200;
 /** Peaks per second for the zoomed, scrolling waveform. */
@@ -104,6 +105,8 @@ export interface AnalysisResult {
   bpm: number;
   key: string;
   grid: number;
+  /** Loudness in LUFS. */
+  loud: number;
   peaks: Float32Array;
   detail: Float32Array;
 }
@@ -140,6 +143,7 @@ export async function analyzeBuffer(buf: AudioBuffer, duration = buf.duration) {
       bpm: res.bpm,
       key: res.key,
       grid: res.grid,
+      loud: res.loud,
       peaks: res.peaks,
       detail: res.detail,
       duration,
@@ -154,6 +158,7 @@ export async function analyzeBuffer(buf: AudioBuffer, duration = buf.duration) {
       bpm,
       key: detectKey(copy, sampleRate),
       grid,
+      loud: measureLoudness(copy, sampleRate),
       peaks: computePeaks(copy),
       detail: computePeaks(copy, detailCount(duration)),
       duration,

@@ -4,6 +4,7 @@ import {
   Download,
   FolderOpen,
   Gamepad2,
+  GraduationCap,
   RotateCcw,
   Speaker,
   Trash2,
@@ -27,7 +28,7 @@ import {
 } from "@/audio/engine";
 import { restartSound } from "@/audio/watchdog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { setQuantize } from "@/controls/actions";
+import { setLevel, setQuantize } from "@/controls/actions";
 import { HIDDEN_CTLS, HIDDEN_LABELS } from "@/controls/defs";
 import { cn } from "@/lib/utils";
 import {
@@ -42,6 +43,7 @@ import {
 import { PRESETS } from "@/midi/presets";
 import { openWizard } from "@/midi/wizardRun";
 import { useStore } from "@/store";
+import { openTrainer, useTrainer } from "@/trainer/run";
 import { DesktopUpdate } from "./DesktopUpdate";
 import { Pick } from "./Pick";
 
@@ -57,6 +59,8 @@ export function Header() {
   const recording = useStore((s) => s.recording);
   const recFormat = useStore((s) => s.recFormat);
   const quantize = useStore((s) => s.quantize);
+  const level = useStore((s) => s.level);
+  const trainer = useTrainer((s) => s.open);
   const recStart = useStore((s) => s.recStart);
   const lastRecording = useStore((s) => s.lastRecording);
   const [, tick] = useState(0);
@@ -215,6 +219,15 @@ export function Header() {
               ]}
             />
           </Label>
+          <label className="flex cursor-pointer items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              checked={level}
+              onChange={(e) => setLevel(e.target.checked)}
+              className="accent-primary"
+            />
+            Alle Lieder gleich laut
+          </label>
           <SpeakerDelay />
           <button
             type="button"
@@ -237,6 +250,15 @@ export function Header() {
       </span>
       <DesktopUpdate />
 
+      <button
+        type="button"
+        aria-pressed={trainer}
+        onClick={() => openTrainer(!trainer)}
+        className={cn(btn, trainer && "border-primary bg-primary/20 text-primary")}
+        title="Trainer: Schritt für Schritt auflegen lernen"
+      >
+        <GraduationCap className="size-3.5" /> Trainer
+      </button>
       <button
         type="button"
         aria-pressed={quantize}

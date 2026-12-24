@@ -278,7 +278,7 @@ export function LibraryPanel() {
   return (
     <section
       aria-label="Bibliothek"
-      className="grid min-h-0 flex-1 grid-cols-[210px_minmax(0,1fr)] gap-2 rounded-xl bg-card p-2.5 shadow-panel"
+      className="grid min-h-0 min-w-0 flex-1 grid-cols-[210px_minmax(0,1fr)] gap-2 rounded-xl bg-card p-2.5 shadow-panel"
     >
       <FolderTree />
       <div

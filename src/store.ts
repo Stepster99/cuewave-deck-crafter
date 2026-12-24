@@ -43,6 +43,8 @@ export interface UiState {
   xfCurve: "soft" | "normal" | "cut";
   echoOut: boolean;
   quantize: boolean;
+  /** All tracks equally loud. */
+  level: boolean;
   /** Pitch fader range in ± %. */
   pitchRange: number;
   /** Library shows only tracks that fit the running deck (key and tempo). */
@@ -92,6 +94,7 @@ export const useStore = create<UiState>(() => ({
   pitchRange,
   match: false,
   quantize: typeof localStorage === "undefined" || localStorage.getItem("webdj-quantize") !== "off",
+  level: typeof localStorage === "undefined" || localStorage.getItem("webdj-level") !== "off",
   xfCurve: ((): "soft" | "normal" | "cut" => {
     const c = typeof localStorage !== "undefined" ? localStorage.getItem("webdj-xfcurve") : null;
     return c === "normal" || c === "cut" ? c : "soft";

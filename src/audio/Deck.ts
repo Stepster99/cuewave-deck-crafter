@@ -10,6 +10,7 @@
  */
 import { ctx, cueBus, master, resume } from "./engine";
 import { cleanBuffer, isBroken } from "./clean";
+import { levelGain } from "./loudness";
 import { clamp, echoDelay, faderGain, filterSetting, snapToBeat } from "./math";
 
 export interface DeckTrack {
@@ -20,6 +21,8 @@ export interface DeckTrack {
   bpm: number;
   key?: string;
   grid?: number;
+  /** Loudness in LUFS. */
+  loud?: number;
   /** Missing until the track has been analysed. */
   peaks?: Float32Array;
   detail?: Float32Array;
@@ -63,6 +66,8 @@ export class Deck {
   trackId: number | null = null;
   /** Snap cue points, hot cues and loops to the beat grid. */
   static quantize = true;
+  /** Play all tracks equally loud. */
+  static level = true;
   /** Called when cue point or hot cues change (saved with the track). */
   onCues: (() => void) | null = null;
   title = "";
@@ -202,6 +207,8 @@ export class Deck {
     this.detail = t.detail ?? null;
     this.duration = t.duration;
     this.title = t.name;
+    this.loud = t.loud;
+    this.applyGain();
     this.applyRate();
     this.onChange?.();
   }
@@ -222,6 +229,7 @@ export class Deck {
     peaks: Float32Array;
     detail: Float32Array;
     duration: number;
+    loud: number;
   }) {
     Object.assign(this, {
       bpm: a.bpm,
@@ -231,6 +239,8 @@ export class Deck {
       detail: a.detail,
       duration: a.duration,
     });
+    this.loud = a.loud;
+    this.applyGain(this.playing ? 0.7 : 0.01); // already playing: change gently
     this.applyRate(); // echo time follows the tempo
     this.onChange?.();
   }
@@ -490,6 +500,17 @@ export class Deck {
       this.bsrc.loop = true;
     } else if (this.canBuffer()) this.startBuffer(this.audio.currentTime);
   }
+  /** Loop at an exact place (trainer); the deck is stopped or plays inside this place. */
+  setLoopAt(s: number, beats: number) {
+    if (this.bsrc) this.anchor();
+    this.loop = { s, e: s + beats * this.beatLen(), beats };
+    if (!this.buf) this.decode().catch(() => {});
+    if (this.bsrc) {
+      this.bsrc.loopStart = this.loop.s;
+      this.bsrc.loopEnd = this.loop.e;
+      this.bsrc.loop = true;
+    } else if (this.playing && this.canBuffer()) this.startBuffer(this.audio.currentTime);
+  }
   /** End the loop: buffer playback simply runs on, without a jump. */
   exitLoop() {
     if (this.bsrc) {
@@ -510,8 +531,21 @@ export class Deck {
   setVolume(v: number) {
     this.vol.gain.setTargetAtTime(faderGain(v), ctx.currentTime, 0.01);
   }
+  private knob = 1;
+  /** Loudness of the loaded track in LUFS (undefined = not measured yet). */
+  loud: number | undefined;
   setGain(v: number) {
-    this.trim.gain.setTargetAtTime(v, ctx.currentTime, 0.01);
+    this.knob = v;
+    this.applyGain();
+  }
+  /** Loudness correction of the loaded track (1 = none). */
+  levelGain() {
+    return Deck.level ? levelGain(this.loud) : 1;
+  }
+  /** GAIN knob times the correction that makes all tracks equally loud. */
+  applyGain(glide = 0.01) {
+    const g = this.knob * this.levelGain();
+    this.trim.gain.setTargetAtTime(g, ctx.currentTime, glide);
   }
   setEq(band: "hi" | "mid" | "lo", db: number) {
     this[band].gain.setTargetAtTime(db, ctx.currentTime, 0.01);
